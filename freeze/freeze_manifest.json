@@ -1,0 +1,421 @@
+{
+  "code_files": {
+    "features/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "features/compute.py": "ee2af1aa1597fc9317e74eda940a7efeea90a0e11f5b30d22a2335f65c8af019",
+    "features/labels.py": "b61b376f45d7ca16b1ea7805ccafd752072de5d0ccf5d8086ac3b759a9b4ede4",
+    "features/pit.py": "f25e57aeb7020da1bdfc86964be9da268b1d710c7c85990e8bbd6240ed61fbd7",
+    "features/store.py": "b8c3acd94dc9b6ca44e484087d1c75121cd469d6e4dd167ea0c290c704f02e1b",
+    "ingest/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ingest/base.py": "d687dc4ca8449069797e4b612cc73401f1c5352b2bd3eb0276a699fbb29d8f63",
+    "ingest/calendar.py": "5aa5b138388f66aebbbc22c3d2d4c3a66c4b60ca14aa2ad87e1f2a0142ea00c3",
+    "ingest/dq.py": "a59bfb210aecfd85b120c2b8073fa9eec6fb153d4239e43ff8d1547021b201db",
+    "ingest/fred.py": "1145a5c77adeab943f079f221de972d9940d3a6fbc03c1814a61602b9df5c777",
+    "ingest/macro.py": "76ba0276c654a7f69ca22daeb8d158406593df754144fa06da7e549a7e796a90",
+    "ingest/normalize.py": "0b98deed15e1473efbb9080dcab99f54f8e6ba88b16d988a314ed17cb904a037",
+    "ingest/prices.py": "3202e53513148ab490846dea6a26b7c0d6615cfda994984fb33abe4b6faf7499",
+    "ingest/yahoo.py": "4817af38ff865e7c3cb5d849347aff84ecdb91407669baa80b2bb4031fbe277b",
+    "models/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "models/benchmarks.py": "9e4e5ea37df10e3ee35ed5aa6396a79da2ae4445abfc1c5d0db2e535f2cbbfaa",
+    "models/garch.py": "2b4870152ddf882fd69465c3fd426f3a11f25b89b735fd7aed85594023b1587d",
+    "models/learners.py": "c74108ebc5f50b7419cd0a1dcbf8ffc97ef00f841df449d542734464119c8a38",
+    "risk/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "risk/backtest.py": "2073df7141be303790786ab26e07057543923df945c81052a676d4295ab24c21",
+    "risk/engine.py": "6c9dafb634f690dc98792ad83373f2d5bb1b9bbd3c1687e0504206ef7b68b93c",
+    "risk/stress.py": "277a22399cbc764fc709b4262e3d483b1b2c8b35341d7104c2156c94c6b2e9cd",
+    "risk/var_es.py": "8b64a663cf9bfee43230e004ea5078f11467dcc3fd89de7b866bd887db0ce173",
+    "strategy/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "strategy/overlay.py": "d4129dc439b78eab7dc81fc1e243279eca109eca74ff24ea189d77025bfefce6",
+    "validation/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "validation/freeze.py": "233bd8b3af828b1efaf87984184e04a62be79933f2eeb1ab46111afa875c617b",
+    "validation/holdout.py": "47c516976b92a1702d35623d7f0cc050cc37b1914397e30385622aca77148b3a",
+    "validation/metrics.py": "93f5fab442846013e41006208ffc9e52f710f8a0574d775efe28291c9f748438",
+    "validation/purging.py": "87f62487eb7eea677ec3aadaf9940a19f2af8d80f987453a41b3d01fe6087e78",
+    "validation/report.py": "63516dc127577f9ecbabc7611afc0bca5299520ccd96bc905977a07f0e773474",
+    "validation/stats.py": "4ce1dbf5d2c4f31d7a53904c7071a0c5613af5333fbb6c78f33bd7d51ed517cf",
+    "validation/store.py": "8f5a70d050fca1bbdbaa689695b9f7d9567d3716e3c0eb7ea58f6267dc74a2a5",
+    "validation/walkforward.py": "c0a40f10044a6937f73810d93c08c6a2c660f71e72ef06079fe831cf07928554"
+  },
+  "code_hash": "ebbf1269a18af8a43c440b75bca5e03d39fee5767f4b0d7e295195459bdd70ae",
+  "config_hash": "b378ad901d5fa8babe24c72336fecbd3dbf73962078b43d31dc5918631cc32b8",
+  "created_utc": "2026-10-11T03:16:13+00:00",
+  "freeze_id": "3c28bc8ea8adf4ae2601d5cc1fcfb70d31afa8c70cac22ba053fcb5aa97b8bde",
+  "frozen_config_sections": {
+    "data": {
+      "fred_series": [
+        "DFF",
+        "DGS10",
+        "DGS2",
+        "T10Y2Y",
+        "UNRATE",
+        "CPIAUCSL"
+      ],
+      "start_date": "2004-01-01",
+      "tickers": {
+        "etfs": [
+          "SPY",
+          "QQQ",
+          "DIA",
+          "TLT",
+          "IEF",
+          "SHY",
+          "LQD",
+          "HYG"
+        ],
+        "indices": [
+          "^GSPC",
+          "^VIX",
+          "^IXIC",
+          "^DJI"
+        ],
+        "sectors": [
+          "XLF",
+          "XLK",
+          "XLE",
+          "XLV",
+          "XLY",
+          "XLP",
+          "XLI",
+          "XLU",
+          "XLB"
+        ]
+      }
+    },
+    "dq": {
+      "max_missing_fraction": 0.005,
+      "max_non_trading_fraction": 0.001,
+      "return_outlier_threshold": 0.15,
+      "revision_tolerance": 1e-06,
+      "stale_run_length": 5
+    },
+    "overlay": {
+      "cost_bps_base": 5,
+      "cost_bps_sensitivity": [
+        0,
+        2,
+        5,
+        10
+      ],
+      "episodes": {
+        "covid_crash": [
+          "2020-02-19",
+          "2020-04-30"
+        ],
+        "year_2022": [
+          "2022-01-01",
+          "2022-12-31"
+        ]
+      },
+      "ewma_lambda": 0.94,
+      "execution_lag_days": 2,
+      "instrument": "SPY",
+      "lag_sensitivity": [
+        1,
+        2
+      ],
+      "max_weight": 1.0,
+      "primary_model": "random_forest",
+      "secondary_model": "logit_tuned",
+      "target_vol": 0.1,
+      "target_vol_sensitivity": [
+        0.08,
+        0.1,
+        0.12
+      ]
+    },
+    "risk": {
+      "backtest_end": "2023-12-31",
+      "backtest_start": "2007-01-01",
+      "confidence_levels": [
+        0.95,
+        0.99
+      ],
+      "ewma_lambda": 0.94,
+      "garch_min_fit_obs": 500,
+      "mc_horizon_days": 10,
+      "mc_paths": 100000,
+      "portfolio": {
+        "IEF": 0.4,
+        "SPY": 0.6
+      },
+      "stress": {
+        "correlation_blend": 0.5,
+        "equity_shock": -0.2,
+        "joint_shocks": {
+          "flight_to_quality": {
+            "IEF": 0.05,
+            "SPY": -0.2
+          },
+          "stock_bond_selloff": {
+            "IEF": -0.1,
+            "SPY": -0.2
+          }
+        },
+        "replays": {
+          "covid_2020": [
+            "2020-02-19",
+            "2020-03-23"
+          ],
+          "gfc_2008": [
+            "2008-09-02",
+            "2008-11-20"
+          ],
+          "rates_2022": [
+            "2022-01-03",
+            "2022-10-12"
+          ]
+        },
+        "vol_multiplier": 2.0
+      },
+      "student_t_df": 5,
+      "window": 500
+    },
+    "stats": {
+      "bootstrap_draws": 1000,
+      "dm_horizon": 5,
+      "mean_block_length": 20,
+      "seed": 12345
+    },
+    "target": {
+      "asset": "^GSPC",
+      "horizon_days": 5,
+      "threshold_lookback_obs": 252,
+      "threshold_quantile": 0.8,
+      "trading_days_per_year": 252
+    },
+    "validation": {
+      "embargo_days": 5,
+      "final_holdout_start": "2024-01-01",
+      "initial_train_end": "2012-12-31",
+      "modeling_start": "2006-01-01",
+      "test_years": [
+        2013,
+        2023
+      ]
+    }
+  },
+  "git_dirty_at_freeze": false,
+  "git_sha": "1b204dda0bf6a49c2dae6e539d3353880938563f",
+  "holdout_start": "2024-01-01",
+  "hypotheses": {
+    "H1": "Best ML models beat the HAR-logit benchmark on fold-averaged PR-AUC (Holm-adjusted, 95% block bootstrap).",
+    "H2": "Best ML models beat the VIX-only benchmark on fold-averaged PR-AUC.",
+    "H3": "A model-driven exposure overlay (random forest primary) improves net Sharpe versus the trailing-volatility (EWMA) overlay, 5 bps costs, 2-day execution lag.",
+    "H4": "ML models beat the GJR-GARCH benchmark (added after the walk-forward results were seen; reported as its own family)."
+  },
+  "models": {
+    "garch_logit": {
+      "family": "garch",
+      "features": [],
+      "hyperparameters": {
+        "calibration": "logistic on log annualized forecast volatility",
+        "horizon": 5,
+        "model": "GJR-GARCH(1,1) Gaussian QMLE"
+      }
+    },
+    "har_logit": {
+      "family": "har",
+      "features": [
+        "rv_5d",
+        "rv_21d",
+        "rv_63d"
+      ],
+      "hyperparameters": {
+        "C": 1.0,
+        "penalty": "l2"
+      }
+    },
+    "hist_gb": {
+      "family": "gradient_boosting",
+      "features": [
+        "ret_1d",
+        "ret_5d",
+        "ret_21d",
+        "ret_63d",
+        "rv_5d",
+        "rv_21d",
+        "rv_63d",
+        "semidev_21d",
+        "drawdown_252d",
+        "parkinson_21d",
+        "garman_klass_21d",
+        "vix_level",
+        "vix_chg_1d",
+        "vix_chg_5d",
+        "vrp_proxy",
+        "spy_volume_ratio_21d",
+        "dff_chg_21d",
+        "dgs10_chg_5d",
+        "dgs10_chg_21d",
+        "dgs2_chg_5d",
+        "t10y2y_level",
+        "unrate_chg_1m",
+        "cpi_yoy",
+        "sector_dispersion_1d",
+        "sector_avgcorr_21d"
+      ],
+      "hyperparameters": {
+        "grid": {
+          "learning_rate": [
+            0.03,
+            0.1
+          ],
+          "max_depth": [
+            2,
+            3
+          ]
+        },
+        "inner_metric": "log_loss",
+        "inner_val_years": 3
+      }
+    },
+    "logit_full": {
+      "family": "logistic",
+      "features": [
+        "ret_1d",
+        "ret_5d",
+        "ret_21d",
+        "ret_63d",
+        "rv_5d",
+        "rv_21d",
+        "rv_63d",
+        "semidev_21d",
+        "drawdown_252d",
+        "parkinson_21d",
+        "garman_klass_21d",
+        "vix_level",
+        "vix_chg_1d",
+        "vix_chg_5d",
+        "vrp_proxy",
+        "spy_volume_ratio_21d",
+        "dff_chg_21d",
+        "dgs10_chg_5d",
+        "dgs10_chg_21d",
+        "dgs2_chg_5d",
+        "t10y2y_level",
+        "unrate_chg_1m",
+        "cpi_yoy",
+        "sector_dispersion_1d",
+        "sector_avgcorr_21d"
+      ],
+      "hyperparameters": {
+        "C": 1.0,
+        "penalty": "l2"
+      }
+    },
+    "logit_tuned": {
+      "family": "logistic",
+      "features": [
+        "ret_1d",
+        "ret_5d",
+        "ret_21d",
+        "ret_63d",
+        "rv_5d",
+        "rv_21d",
+        "rv_63d",
+        "semidev_21d",
+        "drawdown_252d",
+        "parkinson_21d",
+        "garman_klass_21d",
+        "vix_level",
+        "vix_chg_1d",
+        "vix_chg_5d",
+        "vrp_proxy",
+        "spy_volume_ratio_21d",
+        "dff_chg_21d",
+        "dgs10_chg_5d",
+        "dgs10_chg_21d",
+        "dgs2_chg_5d",
+        "t10y2y_level",
+        "unrate_chg_1m",
+        "cpi_yoy",
+        "sector_dispersion_1d",
+        "sector_avgcorr_21d"
+      ],
+      "hyperparameters": {
+        "grid": {
+          "C": [
+            0.01,
+            0.1,
+            1.0
+          ]
+        },
+        "inner_metric": "log_loss",
+        "inner_val_years": 3
+      }
+    },
+    "persistence_logit": {
+      "family": "persistence",
+      "features": [
+        "rv_5d"
+      ],
+      "hyperparameters": {
+        "C": 1.0,
+        "penalty": "l2"
+      }
+    },
+    "prevalence": {
+      "family": "prevalence",
+      "features": [],
+      "hyperparameters": {}
+    },
+    "random_forest": {
+      "family": "random_forest",
+      "features": [
+        "ret_1d",
+        "ret_5d",
+        "ret_21d",
+        "ret_63d",
+        "rv_5d",
+        "rv_21d",
+        "rv_63d",
+        "semidev_21d",
+        "drawdown_252d",
+        "parkinson_21d",
+        "garman_klass_21d",
+        "vix_level",
+        "vix_chg_1d",
+        "vix_chg_5d",
+        "vrp_proxy",
+        "spy_volume_ratio_21d",
+        "dff_chg_21d",
+        "dgs10_chg_5d",
+        "dgs10_chg_21d",
+        "dgs2_chg_5d",
+        "t10y2y_level",
+        "unrate_chg_1m",
+        "cpi_yoy",
+        "sector_dispersion_1d",
+        "sector_avgcorr_21d"
+      ],
+      "hyperparameters": {
+        "grid": {
+          "max_depth": [
+            4,
+            8
+          ],
+          "min_samples_leaf": [
+            20,
+            50
+          ]
+        },
+        "inner_metric": "log_loss",
+        "inner_val_years": 3
+      }
+    },
+    "vix_logit": {
+      "family": "vix",
+      "features": [
+        "vix_level"
+      ],
+      "hyperparameters": {
+        "C": 1.0,
+        "penalty": "l2"
+      }
+    }
+  },
+  "n_holdout_rows_present_at_freeze": 696,
+  "n_pre_holdout_rows": 5033,
+  "pre_holdout_frame_hash": "d6bdf33b1d48ba302801b7267e4e7ef40ca165fc7b9732d632d1f5ad953fd8b1",
+  "spec_doc_sha256": "dacdce33c93d1edcdda020ace6ee7d2d7eb26efad963f360acd35362b3aae552",
+  "version": 1
+}
