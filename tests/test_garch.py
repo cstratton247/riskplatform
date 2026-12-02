@@ -3,11 +3,16 @@ import pandas as pd
 import pytest
 from sklearn.metrics import roc_auc_score
 
+from riskplatform.features.compute import BASE_FEATURES
 from riskplatform.models.garch import (
-    GJRParams, avg_variance_forecast, fit_gjr, garch_logit, next_variance, variance_path,
+    GJRParams,
+    avg_variance_forecast,
+    fit_gjr,
+    garch_logit,
+    next_variance,
+    variance_path,
 )
 from riskplatform.validation.walkforward import make_folds, run_walk_forward
-from riskplatform.features.compute import BASE_FEATURES
 from test_walkforward import HOLDOUT, MODELING_START, _frame
 
 TRUE = GJRParams(0.02, 0.03, 0.10, 0.90)

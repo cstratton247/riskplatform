@@ -115,6 +115,7 @@ def _client(repo):
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
     from fastapi.testclient import TestClient
+
     from riskplatform.api.main import create_app
     return TestClient(create_app(repo))
 

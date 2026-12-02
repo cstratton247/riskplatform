@@ -99,7 +99,7 @@ def run_importance(frame: pd.DataFrame, specs: dict[str, ModelSpec], folds: list
                 idx = [feats.index(m) for m in members if m in feats]
                 if idx:
                     groups[g] = idx
-            predict = lambda A, est=est: est.predict_proba(A)[:, 1]   # noqa: E731
+            predict = lambda A, est=est: est.predict_proba(A)[:, 1]
             for kind, cols, sink in (("feature", single, feat_rows), ("group", groups, group_rows)):
                 for key, d in permutation_deltas(predict, X, y, cols, n_repeats, rng).items():
                     sink.append(pd.DataFrame({

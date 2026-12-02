@@ -40,3 +40,9 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
+
+[tool.ruff.lint]
+# Explicit so results do not depend on the installed ruff version's defaults.
+select = ["E4", "E9", "F", "I", "B", "UP", "C4", "SIM", "RUF", "BLE", "ISC", "PLW", "FURB", "S110"]
+# Style-only rules deliberately not enforced: zip(strict=), list concatenation, loop-variable reuse, regex match= patterns.
+ignore = ["B905", "RUF005", "PLW2901", "RUF043"]

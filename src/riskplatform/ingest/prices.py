@@ -47,7 +47,7 @@ def _git_sha() -> str | None:
         return subprocess.run(
             ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         ).stdout.strip()
-    except Exception:
+    except (OSError, subprocess.CalledProcessError):   # git missing or not a repository
         return None
 
 
@@ -149,7 +149,7 @@ def load_prices(
         asset_id, asset_type = assets[ticker]
         try:
             raw_df = normalize_prices(source.fetch_prices([ticker], start, end))
-        except Exception as exc:                                  # vendor/network failure
+        except Exception as exc:  # noqa: BLE001  (vendor/network failure of any kind is logged and reported)
             failures.append(f"{ticker}: fetch failed ({exc})")
             log.error("%s fetch failed: %s", ticker, exc)
             continue

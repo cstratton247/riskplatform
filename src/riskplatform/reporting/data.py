@@ -22,6 +22,7 @@ class ReportData:
     trials: pd.DataFrame | None = None     # model, fits, configs
     feature_defs: list = field(default_factory=list)
     specs: dict = field(default_factory=dict)
+    fixed: dict | None = None              # fixed-level label robustness: {'level': float, 'block': {...}} (like a q block)
     drift: dict | None = None              # payload from `riskplatform monitor` (serve.result['drift_latest'])
     analysis: dict | None = None           # RQ3 payload from `riskplatform analyze` (serve.result['analysis_rq3'])
 

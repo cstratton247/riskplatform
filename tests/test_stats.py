@@ -3,7 +3,11 @@ import pandas as pd
 
 from riskplatform.validation.report import fold_mean_table, pairwise_tests
 from riskplatform.validation.stats import (
-    dm_test, holm, long_run_variance, paired_fold_bootstrap, stationary_bootstrap_indices,
+    dm_test,
+    holm,
+    long_run_variance,
+    paired_fold_bootstrap,
+    stationary_bootstrap_indices,
 )
 
 

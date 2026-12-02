@@ -183,15 +183,15 @@ def monitor_summary(frame: pd.DataFrame, cfg: dict, folds: list, features: list[
         "share_flagged": share, "blind_features": blind, "share_blind": len(blind) / len(latest),
         "latest": latest, "fold_history": history,
         "notes": [
-            "The shift flag uses the KS distance, thresholded at the 95th percentile of the same statistic over random "
-            "contiguous reference windows of the same length; about 5% of features would be flagged by chance if nothing changed.",
-            "A feature is also flagged when its share of window days outside the training min-max reaches the configured "
-            "range_share (the models extrapolate there).",
+            ("The shift flag uses the KS distance, thresholded at the 95th percentile of the same statistic over random "
+            "contiguous reference windows of the same length; about 5% of features would be flagged by chance if nothing changed."),
+            ("A feature is also flagged when its share of window days outside the training min-max reaches the configured "
+            "range_share (the models extrapolate there)."),
             "PSI is reported but not used to flag: it is capped, and for persistent features its threshold sat at the cap.",
-            "`blind_features` lists features whose power to detect a shift of probe_sd reference standard deviations, up or "
-            "down, is below probe_power on typical historical windows; the test does not depend on today's values.",
+            ("`blind_features` lists features whose power to detect a shift of probe_sd reference standard deviations, up or "
+            "down, is below probe_power on typical historical windows; the test does not depend on today's values."),
             "Status describes the latest window only; `data_stale` says whether that window is recent enough to trust.",
-            "alert_share, range_share and probe settings are policy choices set in config, not tuned on results. Only features "
-            "are examined, never labels or outcomes, and nothing here changes any model.",
+            ("alert_share, range_share and probe settings are policy choices set in config, not tuned on results. Only features "
+            "are examined, never labels or outcomes, and nothing here changes any model."),
         ],
     }

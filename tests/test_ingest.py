@@ -84,7 +84,7 @@ def test_normalization_payload_and_records():
     df = _frame(5)
     df.loc[2, "volume"] = np.nan
     p1, h1 = payload_and_hash(df)
-    p2, h2 = payload_and_hash(df.copy())
+    _p2, h2 = payload_and_hash(df.copy())
     assert h1 == h2 and "NaN" not in p1                      # deterministic, NaN -> null
     recs = to_records(df, asset_id=1, source_id=2, pull_id=3)
     assert recs[2]["volume"] is None

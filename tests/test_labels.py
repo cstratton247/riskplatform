@@ -83,3 +83,40 @@ def test_purging_excludes_overlapping_labels():
     assert (lab.loc[mask, "label_known_date"] < test_start).all()
     # the last H samples before the test start must be purged
     assert not mask.iloc[1100 - H + 1 : 1100].any()
+
+
+def test_fixed_level_labels_use_a_constant_threshold_and_the_same_purge_date():
+    import numpy as np
+    import pandas as pd
+
+    from riskplatform.features.labels import label_name, make_labels
+
+    rng = np.random.default_rng(0)
+    idx = pd.bdate_range("2010-01-01", periods=1500)
+    r = pd.Series(rng.normal(0, 0.01, 1500) * np.where(np.arange(1500) % 500 < 100, 3.0, 1.0), index=idx)
+    fixed = make_labels(r, 5, 0.8, 252, 252, fixed_level=0.20)
+    adaptive = make_labels(r, 5, 0.8, 252, 252)
+    ok = fixed["rv_fwd"].notna()
+    assert (fixed.loc[ok, "threshold"] == 0.20).all()
+    assert (fixed.loc[ok, "y"].astype(int) == (fixed.loc[ok, "rv_fwd"] > 0.20).astype(int)).all()
+    assert fixed["y"].notna().sum() > adaptive["y"].notna().sum()                 # no 252-day warm-up needed
+    both = fixed["label_known_date"].notna() & adaptive["label_known_date"].notna()
+    assert (fixed.loc[both, "label_known_date"] == adaptive.loc[both, "label_known_date"]).all()
+    assert fixed["y"].notna().sum() == fixed["label_known_date"].notna().sum()
+    base = {"horizon_days": 5, "threshold_quantile": 0.8}
+    assert label_name(base) == "rv5_q80" and label_name({**base, "fixed_threshold": 0.2}) == "rv5_fixed20"
+
+
+def test_fixed_level_label_cannot_see_the_future_beyond_its_own_window():
+    import numpy as np
+    import pandas as pd
+
+    from riskplatform.features.labels import make_labels
+
+    rng = np.random.default_rng(1)
+    idx = pd.bdate_range("2010-01-01", periods=600)
+    r = pd.Series(rng.normal(0, 0.01, 600), index=idx)
+    full = make_labels(r, 5, fixed_level=0.15)
+    cut = make_labels(r.iloc[:400], 5, fixed_level=0.15)
+    same = full.iloc[:395]                                   # days whose 5-day window lies inside the cut sample
+    assert (same["y"].fillna(-1) == cut.iloc[:395]["y"].fillna(-1)).all()

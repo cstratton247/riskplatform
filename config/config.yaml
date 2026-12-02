@@ -12,6 +12,7 @@ target:
   horizon_days: 5
   threshold_quantile: 0.80       # sensitivity: 0.90
   threshold_lookback_obs: 252
+  fixed_threshold_robustness: 0.20   # robustness: elevated = 5-day realized vol above 20% annualized; round conventional level declared before any results
   trading_days_per_year: 252
 
 validation:

@@ -29,10 +29,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("build-features", help="compute features and write them to feat.feature_value")
     bl = sub.add_parser("build-labels", help="compute labels and write them to ml.label")
     bl.add_argument("--quantile", type=float, help="override target.threshold_quantile (e.g. 0.90)")
+    bl.add_argument("--fixed-threshold", type=float, help="use a fixed annualized-volatility level (e.g. 0.20) instead of the trailing quantile")
 
     wf = sub.add_parser("walk-forward", help="run the benchmark ladder over purged walk-forward folds")
     wf.add_argument("--no-db", action="store_true", help="print results without writing to the database")
     wf.add_argument("--quantile", type=float, help="override target.threshold_quantile (e.g. 0.90)")
+    wf.add_argument("--fixed-threshold", type=float, help="use a fixed annualized-volatility level (e.g. 0.20) instead of the trailing quantile")
     wf.add_argument("--ladder-only", action="store_true", help="skip tuned models (fast)")
 
     an = sub.add_parser("analyze", help="RQ3: feature importance, calibration and regime breakdown (out-of-sample)")
@@ -43,6 +45,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cp = sub.add_parser("compare", help="significance tests and fold-averaged summary from stored predictions")
     cp.add_argument("--quantile", type=float, help="override target.threshold_quantile (e.g. 0.90)")
+    cp.add_argument("--fixed-threshold", type=float, help="use a fixed annualized-volatility level (e.g. 0.20) instead of the trailing quantile")
 
     fz = sub.add_parser("freeze", help="record the frozen design (commit freeze/ afterwards)")
     fz.add_argument("--allow-dirty", action="store_true", help="freeze even with uncommitted changes (recorded)")
@@ -63,6 +66,12 @@ def main(argv: list[str] | None = None) -> int:
     mg.add_argument("--dry-run", action="store_true", help="show what would run, change nothing")
     mg.add_argument("--baseline", action="store_true",
                     help="record existing files as applied WITHOUT running them (for a database built by hand)")
+    bn = sub.add_parser("bench", help="measure database read times, query plans and API latency/throughput")
+    bn.add_argument("--n", type=int, default=200, help="calls per database read / sequential API requests")
+    bn.add_argument("--requests", type=int, default=2000, help="requests per endpoint in the concurrent load test")
+    bn.add_argument("--workers", type=int, default=16, help="concurrent connections in the load test")
+    bn.add_argument("--no-api", action="store_true", help="skip starting the API and the HTTP tests")
+    bn.add_argument("--no-explain", action="store_true", help="skip EXPLAIN ANALYZE")
     sub.add_parser("doctor", help="show where database settings come from and test the connection")
     sub.add_parser("risk", help="VaR/ES methods, backtests (Kupiec, Christoffersen, Basel) and stress tests")
     sub.add_parser("overlay", help="decision-level backtest: model-driven exposure vs baselines, net of costs")
@@ -76,13 +85,15 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config()
     if getattr(args, "quantile", None):
         cfg["target"]["threshold_quantile"] = args.quantile
+    if getattr(args, "fixed_threshold", None):
+        cfg["target"]["fixed_threshold"] = args.fixed_threshold
     engine = get_engine()
 
     if args.command == "init-calendar":
         from riskplatform.ingest.calendar import load_calendar
 
         start = args.start or date.fromisoformat(cfg["data"]["start_date"])
-        end = args.end or date.today()
+        end = args.end or date.today()  # local calendar date; upper bound of a data pull
         n = load_calendar(engine, start, end)
         print(f"Loaded {n} trading days ({start} to {end})")
         return 0
@@ -103,7 +114,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "build-features":
         from riskplatform.features.compute import compute_features
         from riskplatform.features.store import (
-            finish_run, load_feature_inputs, start_run, write_features,
+            finish_run,
+            load_feature_inputs,
+            start_run,
+            write_features,
         )
 
         run_id = start_run(engine, "build_features")
@@ -138,38 +152,44 @@ def main(argv: list[str] | None = None) -> int:
         from riskplatform.models.benchmarks import default_ladder
         from riskplatform.models.learners import full_ladder
         from riskplatform.validation.report import fold_mean_table
-        from riskplatform.validation.store import frame_hash, load_modeling_frame, write_walk_forward
+        from riskplatform.validation.store import (
+            frame_hash,
+            load_modeling_frame,
+            write_walk_forward,
+        )
         from riskplatform.validation.walkforward import evaluate, make_folds, run_walk_forward
 
-        v = cfg["validation"]
-        frame = load_modeling_frame(engine, cfg)
-        returns = frame["ret_1d"][frame.index < pd.Timestamp(v["final_holdout_start"])]
-        if args.ladder_only:
-            from riskplatform.models.garch import garch_logit
+        run_id = None if args.no_db else start_run(engine, "walk_forward")      # the record times the fitting, not only the write
+        try:
+            v = cfg["validation"]
+            frame = load_modeling_frame(engine, cfg)
+            returns = frame["ret_1d"][frame.index < pd.Timestamp(v["final_holdout_start"])]
+            if args.ladder_only:
+                from riskplatform.models.garch import garch_logit
 
-            specs = default_ladder()
-            specs["garch_logit"] = garch_logit(returns)
-        else:
-            specs = full_ladder(returns)
-        folds = make_folds(v["test_years"][0], v["test_years"][1])
-        result = run_walk_forward(frame, specs, folds, list(BASE_FEATURES),
-                                  v["modeling_start"], v["final_holdout_start"])
-        metrics = evaluate(result.preds)
+                specs = default_ladder()
+                specs["garch_logit"] = garch_logit(returns)
+            else:
+                specs = full_ladder(returns)
+            folds = make_folds(v["test_years"][0], v["test_years"][1])
+            result = run_walk_forward(frame, specs, folds, list(BASE_FEATURES),
+                                      v["modeling_start"], v["final_holdout_start"])
+            metrics = evaluate(result.preds)
 
-        pd.set_option("display.width", 160)
-        print("\nPRIMARY: metrics averaged over folds (%d-%d), each year weighted equally:" % tuple(v["test_years"]))
-        print(fold_mean_table(metrics).round(4).to_string())
-        print(f"\nConfigurations tried (inner CV): {len(result.trials)} fits logged "
-              f"across {result.trials['model'].nunique()} tuned models")
+            pd.set_option("display.width", 160)
+            print(f"\nPRIMARY: metrics averaged over folds ({v['test_years'][0]}-{v['test_years'][1]}), each year weighted equally:")
+            print(fold_mean_table(metrics).round(4).to_string())
+            print(f"\nConfigurations tried (inner CV): {len(result.trials)} fits logged "
+                  f"across {result.trials['model'].nunique()} tuned models")
 
-        if not args.no_db:
-            run_id = start_run(engine, "walk_forward")
-            try:
+            if not args.no_db:
                 n = write_walk_forward(engine, cfg, specs, result.preds, metrics, result.fold_info,
                                        result.trials, frame_hash(frame), run_id)
-            except Exception as exc:
+        except Exception as exc:
+            if run_id:
                 finish_run(engine, run_id, 0, error=f"{type(exc).__name__}: {exc}")
-                raise
+            raise
+        if run_id:
             finish_run(engine, run_id, n)
             print(f"Saved {n} predictions, metrics and trials. Next: riskplatform compare")
         return 0
@@ -219,12 +239,11 @@ def main(argv: list[str] | None = None) -> int:
         import pandas as pd
 
         from riskplatform.features.compute import BASE_FEATURES
+        from riskplatform.ingest.prices import _git_sha
         from riskplatform.monitoring.drift import monitor_summary
         from riskplatform.reporting.publish import store_result, to_jsonable
         from riskplatform.validation.store import load_modeling_frame
         from riskplatform.validation.walkforward import make_folds
-
-        from riskplatform.ingest.prices import _git_sha
 
         frame = load_modeling_frame(engine, cfg)
         res = monitor_summary(frame, cfg, make_folds(*cfg["validation"]["test_years"]), list(BASE_FEATURES))
@@ -340,6 +359,22 @@ def main(argv: list[str] | None = None) -> int:
               f"(base rate {sig['base_rate_last_250']:.1%}; model {sig['model']}, trained through {sig['trained_through']})")
         return 0
 
+    if args.command == "bench":
+        from pathlib import Path
+
+        import riskplatform
+        from riskplatform.bench import render_markdown, run_bench
+
+        res = run_bench(engine, cfg, n=args.n, n_seq=args.n, workers=args.workers, total=args.requests,
+                        api=not args.no_api, explain=not args.no_explain)
+        md = render_markdown(res)
+        out = Path(riskplatform.__file__).resolve().parents[2] / "docs" / "generated" / "performance.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(md, encoding="utf-8")
+        print(md)
+        print(f"Wrote {out}")
+        return 0
+
     if args.command == "serve":
         import uvicorn
 
@@ -352,7 +387,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.quick:
             steps.append(["report", "--publish", "--skip-sensitivity"])
         else:
+            fx = str(cfg["target"]["fixed_threshold_robustness"])
             steps += [["build-labels", "--quantile", "0.90"], ["walk-forward", "--quantile", "0.90"],
+                      ["build-labels", "--fixed-threshold", fx], ["walk-forward", "--fixed-threshold", fx],
                       ["report", "--publish"]]
         for step in steps:
             print(f"\n=== riskplatform {' '.join(step)} ===")
@@ -424,7 +461,6 @@ def main(argv: list[str] | None = None) -> int:
         adj = pd.DataFrame({t: prices[t]["adj_close"] for t in tickers})
         rets = adj.pct_change().loc[:end]
         port = rs.portfolio_returns(rets, w).dropna()
-        confs = rc["confidence_levels"]
 
         from riskplatform.risk.engine import all_estimates
 
@@ -524,7 +560,7 @@ def main(argv: list[str] | None = None) -> int:
     from riskplatform.ingest.yahoo import YahooSource
 
     start = args.start or date.fromisoformat(cfg["data"]["start_date"])
-    end = args.end or date.today()
+    end = args.end or date.today()  # local calendar date; upper bound of a data pull
     ok = load_prices(engine, YahooSource(), cfg, args.tickers, start, end)
     print("All tickers loaded." if ok else "Finished with failures; see ops.pipeline_run.")
     return 0 if ok else 1

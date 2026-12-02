@@ -13,7 +13,9 @@ import pandas as pd
 from scipy import stats
 
 from riskplatform.models.garch import (
-    GJRParams, fit_gjr, next_variance, variance_path,
+    GJRParams,
+    fit_gjr,
+    variance_path,
 )
 
 

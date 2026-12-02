@@ -3,7 +3,7 @@ still-unlabeled days. Pure helpers are separate from database I/O so they can be
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -41,11 +41,11 @@ def signal_payload(
     return {
         "as_of_date": as_of.date().isoformat(), "probability": float(probs.loc[as_of]), "model": model,
         "model_version_id": int(model_version_id), "trained_through": train.index.max().date().isoformat(),
-        "n_train": int(len(train)), "base_rate_last_250": base, "threshold_vol": thr,
+        "n_train": len(train), "base_rate_last_250": base, "threshold_vol": thr,
         "rv_5d": float(row["rv_5d"]), "rv_21d": float(row["rv_21d"]), "vix_level": float(row["vix_level"]),
         "recent": [{"as_of_date": d.date().isoformat(), "probability": float(p)} for d, p in probs.items()],
         "chosen_hyperparameters": chosen_params, "description": desc,
-        "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "git_sha": git_sha,
+        "generated_utc": datetime.now(UTC).isoformat(timespec="seconds"), "git_sha": git_sha,
         "caveat": "Research model; not for trading or capital decisions.",
     }
 

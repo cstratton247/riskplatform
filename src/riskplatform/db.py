@@ -46,7 +46,7 @@ def diagnose() -> int:
             version = conn.execute(text("select current_setting('server_version')")).scalar_one()
         print(f"connection:             OK (PostgreSQL {version})")
         return 0
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  (doctor reports any connection failure)
         print(f"connection:             FAILED ({type(exc).__name__})")
         print("hint: 'password authentication failed' on port 5432 usually means a different PostgreSQL is "
               "answering there; the project database is on port 5433.")

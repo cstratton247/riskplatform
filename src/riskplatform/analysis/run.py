@@ -8,23 +8,27 @@ from riskplatform.reporting.publish import to_jsonable
 
 from .diagnostics import calibration_summary, regime_performance, reliability
 from .importance import (
-    fold_group_importance, importance_by_regime, regime_from_vix, run_importance,
-    summarize_coefficients, summarize_importance,
+    fold_group_importance,
+    importance_by_regime,
+    regime_from_vix,
+    run_importance,
+    summarize_coefficients,
+    summarize_importance,
 )
 
 DISCLOSURES = [
-    "Importance is out-of-sample permutation importance: the rise in test-fold log loss when a column is "
-    "shuffled in a fitted model. It describes what the model relies on, not what causes volatility.",
-    "Correlated features share credit when permuted singly, so single-feature deltas understate each "
-    "feature; the group-level view permutes related features together and is the better guide.",
-    "Groups differ in size, and shuffling more columns together raises a group's delta mechanically; "
-    "delta_per_feature divides by group size as a crude correction. Neither number is a causal effect.",
-    "Regime ROC-AUC intervals are 95% block-bootstrap intervals over the whole dated series; with few "
-    "positive days in the calm regime they are wide, and an interval containing 0.5 means no demonstrated skill.",
-    "Regimes are defined by the VIX level on the forecast date (calm / normal / stressed) and are used "
-    "only to group days for reporting. Regime PR-AUC is not comparable across regimes because base rates differ.",
-    "Folds overlap in no test day, but daily rows within a fold are dependent (5-day overlapping labels); "
-    "calibration intervals therefore use a stationary block bootstrap.",
+    ("Importance is out-of-sample permutation importance: the rise in test-fold log loss when a column is "
+    "shuffled in a fitted model. It describes what the model relies on, not what causes volatility."),
+    ("Correlated features share credit when permuted singly, so single-feature deltas understate each "
+    "feature; the group-level view permutes related features together and is the better guide."),
+    ("Groups differ in size, and shuffling more columns together raises a group's delta mechanically; "
+    "delta_per_feature divides by group size as a crude correction. Neither number is a causal effect."),
+    ("Regime ROC-AUC intervals are 95% block-bootstrap intervals over the whole dated series; with few "
+    "positive days in the calm regime they are wide, and an interval containing 0.5 means no demonstrated skill."),
+    ("Regimes are defined by the VIX level on the forecast date (calm / normal / stressed) and are used "
+    "only to group days for reporting. Regime PR-AUC is not comparable across regimes because base rates differ."),
+    ("Folds overlap in no test day, but daily rows within a fold are dependent (5-day overlapping labels); "
+    "calibration intervals therefore use a stationary block bootstrap."),
 ]
 
 

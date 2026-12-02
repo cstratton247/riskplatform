@@ -26,7 +26,7 @@ class ApiClient:
             detail = ""
             try:
                 detail = resp.json().get("detail", "")
-            except Exception:
-                pass
+            except (ValueError, AttributeError):          # body is not JSON, or not an object: no detail to add
+                detail = ""
             raise ApiError(f"API returned {resp.status_code} for {path}. {detail}".strip())
         return resp.json()

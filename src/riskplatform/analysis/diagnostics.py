@@ -44,7 +44,7 @@ def calibration_summary(preds: pd.DataFrame, models: list[str], draws: int, mean
             f = calibration_fit(y[idx], p[idx])
             s.append(f["slope"]); i.append(f["intercept"])
         s, i = np.array(s, float), np.array(i, float)
-        q = lambda a, qq: float(np.nanquantile(a, qq)) if np.isfinite(a).any() else np.nan   # noqa: E731
+        q = lambda a, qq: float(np.nanquantile(a, qq)) if np.isfinite(a).any() else np.nan
         out.append({"model": m, **point, "slope_lo": q(s, .025), "slope_hi": q(s, .975),
                     "intercept_lo": q(i, .025), "intercept_hi": q(i, .975), "n": len(y)})
     return pd.DataFrame(out)

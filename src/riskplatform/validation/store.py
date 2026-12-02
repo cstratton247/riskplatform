@@ -5,7 +5,7 @@ import hashlib
 import json
 
 import pandas as pd
-from sqlalchemy import Engine, bindparam, text
+from sqlalchemy import Engine, text
 
 from riskplatform.ingest.prices import _git_sha
 from riskplatform.models.benchmarks import ModelSpec
@@ -14,8 +14,9 @@ METRICS = ["roc_auc", "pr_auc", "brier", "log_loss", "ece", "prevalence"]
 
 
 def label_name(cfg: dict) -> str:
-    t = cfg["target"]
-    return f"rv{t['horizon_days']}_q{int(round(t['threshold_quantile'] * 100))}"
+    from riskplatform.features.labels import label_name as _name
+
+    return _name(cfg["target"])
 
 
 def load_modeling_frame(engine: Engine, cfg: dict) -> pd.DataFrame:
@@ -77,7 +78,7 @@ def write_walk_forward(
             conn.execute(text("delete from ml.model_version where name = :n and purpose = :pu "
                               "and label_def_id = :ld"), p)
 
-            def _insert_version(fold_label, train_start, train_end, chosen=None):
+            def _insert_version(fold_label, train_start, train_end, chosen=None, *, name=name, spec=spec):
                 return conn.execute(
                     text("insert into ml.model_version (name, family, track, purpose, fold_label, label_def_id, "
                          "feature_set_id, train_start, train_end, hyperparameters, data_hash, git_sha) "

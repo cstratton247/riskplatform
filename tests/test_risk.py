@@ -4,11 +4,15 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from riskplatform.models.garch import GJRParams, variance_path
 from riskplatform.risk import backtest as bt
 from riskplatform.risk import var_es as ve
 from riskplatform.risk.stress import (
-    betas, equity_shock_loss, portfolio_metrics, portfolio_returns, replay, stressed_normal_var_es,
+    betas,
+    equity_shock_loss,
+    portfolio_metrics,
+    portfolio_returns,
+    replay,
+    stressed_normal_var_es,
 )
 from test_garch import TRUE, simulate
 

@@ -5,12 +5,20 @@ simulated; the report says so. Every result statement is produced by a rule from
 """
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 from .data import ReportData
 from .model_dev import dq_summary, header
-from .tables import ALPHA, analysis_statements, bullets, drift_statements, comparison_lines, fmt, md_table, scorecard
+from .tables import (
+    ALPHA,
+    _wins,
+    analysis_statements,
+    bullets,
+    comparison_lines,
+    drift_statements,
+    md_table,
+    scorecard,
+)
 
 LEAKAGE = [
     ("L1", "Label threshold uses future data", "Threshold uses only RV_fwd(s) with s <= t-h; label_known_date stored",
@@ -125,14 +133,23 @@ def findings(rd: ReportData) -> pd.DataFrame:
             "Report fold-averaged metrics (done); consider threshold-relative features or a longer threshold window as future work, confirmed on untouched data.")
         sc = scorecard({q: b["tests"] for q, b in rd.q.items()}, {q: b["garch_tests"] for q, b in rd.q.items() if "garch_tests" in b},
                        rd.overlay["tests"] if rd.overlay else None, rd.primary_q, rd.sensitivity_q, rd.cfg["overlay"]["primary_model"])
-        h2 = sc.loc[[i for i in sc.index if i.startswith("H2")][0]].iloc[0]
+        h2 = sc.loc[next(i for i in sc.index if i.startswith("H2"))].iloc[0]
         if h2.startswith("Not"):
             add("Medium", "No machine-learning model is significantly better than a one-feature VIX model at ranking elevated-volatility days.",
                 "Present the ML contribution as calibration and breadth, not ranking superiority; keep the VIX benchmark in all comparisons.")
-        h1 = sc.loc[[i for i in sc.index if i.startswith("H1")][0]]
+        h1 = sc.loc[next(i for i in sc.index if i.startswith("H1"))]
         if h1.iloc[0].startswith("Supported") and rd.sensitivity_q and h1.iloc[1].startswith("Not"):
             add("Medium", f"The H1 result (ML beats HAR) holds under the primary label but not under the quantile-{rd.sensitivity_q:.2f} robustness label.",
                 "Describe H1 as supported only under the primary definition.")
+        if rd.fixed:
+            for hid, bench, what in (("H1", "har_logit", "HAR"), ("H2", "vix_logit", "the VIX-only model")):
+                main, fx = _wins(qb["tests"], bench), _wins(rd.fixed["block"]["tests"], bench)
+                if main and not fx:
+                    add("Medium", f"The {hid} result (ML beats {what}) holds under the primary label but not under the fixed {rd.fixed['level']:.0%} volatility label.",
+                        f"Describe {hid} as supported only for the adaptive, regime-relative definition of elevated volatility.")
+                elif fx and not main:
+                    add("Low", f"ML beats {what} under the fixed {rd.fixed['level']:.0%} volatility label but not under the primary label.",
+                        "Report this as a definition-dependent result, not a general one.")
         fm = qb["fold_mean"]
         others = fm.drop(index="prevalence")["ece"] if "prevalence" in fm.index else fm["ece"]
         if "prevalence" in fm.index and others.min() <= fm.loc["prevalence", "ece"] <= others.max():
@@ -266,6 +283,16 @@ The validation followed an outcomes-first approach: (1) review conceptual soundn
             sb = rd.q[rd.sensitivity_q]
             L.append(f"### Robustness: label quantile {rd.sensitivity_q:.2f}\n\n" + md_table(sb["fold_mean"])
                      + "\n" + bullets(comparison_lines(sb["tests"])))
+        if rd.fixed:
+            fb = rd.fixed["block"]
+            none = [str(i) for i, v in fb["prevalence"].items() if v == 0]
+            L.append(f"### Robustness: fixed volatility threshold ({rd.fixed['level']:.0%} annualized)\n\n"
+                     "Elevated means the next 5 days' realized volatility exceeds a fixed level, declared before any results. "
+                     "Unlike the primary label this does not adapt to the volatility regime, so the share of elevated days swings by year; "
+                     + (f"years with no elevated days ({', '.join(none)}) have undefined PR-AUC and drop out of the fold averages.\n\n"
+                        if none else "every test year had at least one elevated day.\n\n")
+                     + md_table(fb["fold_mean"]) + "\nShare of elevated days per test year:\n\n"
+                     + md_table(fb["prevalence"].rename("prevalence").to_frame()) + "\n" + bullets(comparison_lines(fb["tests"])))
         sc = scorecard({q: b["tests"] for q, b in rd.q.items()}, {q: b["garch_tests"] for q, b in rd.q.items() if "garch_tests" in b},
                        rd.overlay["tests"] if rd.overlay else None, rd.primary_q, rd.sensitivity_q, o["primary_model"])
         L.append("### Hypothesis scorecard\n\n" + md_table(sc))

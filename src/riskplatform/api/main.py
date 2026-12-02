@@ -1,7 +1,6 @@
 """Thin FastAPI layer over precomputed results (compute offline, serve precomputed)."""
 import time
 from datetime import date
-from typing import Optional
 
 from riskplatform import __version__
 
@@ -51,7 +50,7 @@ def create_app(repo=None):
     def predictions(
         model: str = Query(..., pattern=KEY_PATTERN),
         purpose: str = Query("walk_forward", pattern=r"^(walk_forward|final_holdout|production)$"),
-        start: Optional[date] = None, end: Optional[date] = None,
+        start: date | None = None, end: date | None = None,
         limit: int = Query(1000, ge=1, le=5000), offset: int = Query(0, ge=0),
     ):
         return get_repo().predictions(model, purpose, start, end, limit, offset)

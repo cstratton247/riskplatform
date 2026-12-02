@@ -2,19 +2,22 @@
 from __future__ import annotations
 
 import json
-from datetime import date
 
-import numpy as np
 import pandas as pd
 from sqlalchemy import Engine, bindparam, text
 
 from riskplatform.ingest.prices import _config_hash, _git_sha
 
 from .compute import (
-    ALL_FEATURES, BASE_FEATURES, FEATURE_DEFS, MACRO_SERIES, PRICE_TICKERS, FeatureInputs,
+    ALL_FEATURES,
+    BASE_FEATURES,
+    FEATURE_DEFS,
+    MACRO_SERIES,
+    PRICE_TICKERS,
+    FeatureInputs,
     to_long,
 )
-from .labels import log_returns, make_labels
+from .labels import label_name, log_returns, make_labels
 
 PRICE_COLS = ["open", "high", "low", "close", "adj_close", "volume"]
 
@@ -133,9 +136,9 @@ def build_and_write_labels(engine: Engine, cfg: dict) -> int:
     close = load_prices(engine, [t["asset"]])[t["asset"]]["close"]
     labels = make_labels(
         log_returns(close), t["horizon_days"], t["threshold_quantile"],
-        t["threshold_lookback_obs"], t["trading_days_per_year"],
+        t["threshold_lookback_obs"], t["trading_days_per_year"], t.get("fixed_threshold"),
     )
-    name = f"rv{t['horizon_days']}_q{int(round(t['threshold_quantile'] * 100))}"
+    name = label_name(t)
 
     def _clean(x):
         return None if pd.isna(x) else x

@@ -1,12 +1,19 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from riskplatform.features.compute import (
-    ALL_FEATURES, BASE_FEATURES, FEATURE_DEFS, OPEN_ENDED, SECTORS,
-    FeatureInputs, compute_features, to_long, truncate_inputs,
+    ALL_FEATURES,
+    BASE_FEATURES,
+    FEATURE_DEFS,
+    OPEN_ENDED,
+    SECTORS,
+    FeatureInputs,
+    compute_features,
+    to_long,
+    truncate_inputs,
 )
 from riskplatform.features.pit import pit_daily, pit_monthly
 from riskplatform.ingest.fred import apply_rule_lag

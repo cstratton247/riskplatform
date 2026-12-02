@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -39,6 +39,20 @@ def _dq(engine) -> pd.DataFrame:
 def _quantile_block(engine, cfg: dict, quantile: float) -> dict | None:
     c = copy.deepcopy(cfg)
     c["target"]["threshold_quantile"] = quantile
+    return _label_block(engine, c, cfg)
+
+
+def _fixed_block(engine, cfg: dict) -> dict | None:
+    level = cfg["target"].get("fixed_threshold_robustness")
+    if level is None:
+        return None
+    c = copy.deepcopy(cfg)
+    c["target"]["fixed_threshold"] = level
+    block = _label_block(engine, c, cfg)
+    return None if block is None else {"level": float(level), "block": block}
+
+
+def _label_block(engine, c: dict, cfg: dict) -> dict | None:
     try:
         preds = load_predictions(engine, c)
     except RuntimeError:
@@ -140,7 +154,7 @@ def gather(engine, cfg: dict, repo: Path, skip_sensitivity: bool = False) -> Rep
     manifest_path = repo / "freeze" / fz.MANIFEST_NAME
     results_path = repo / "freeze" / fz.RESULTS_NAME
     rd = ReportData(
-        cfg=cfg, generated_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        cfg=cfg, generated_utc=datetime.now(UTC).isoformat(timespec="seconds"),
         git_sha=(fz.git_state(repo) or {}).get("sha"),
         manifest=json.loads(manifest_path.read_text()) if manifest_path.exists() else None,
         holdout_md=results_path.read_text(encoding="utf-8") if results_path.exists() else None,
@@ -153,6 +167,8 @@ def gather(engine, cfg: dict, repo: Path, skip_sensitivity: bool = False) -> Rep
         block = _quantile_block(engine, cfg, q)
         if block is not None:
             rd.q[q] = block
+    if not skip_sensitivity:
+        rd.fixed = _fixed_block(engine, cfg)
     if primary in rd.q:
         rd.overlay = _overlay(engine, cfg, rd.q[primary]["preds"])
     rd.risk = _risk(engine, cfg)

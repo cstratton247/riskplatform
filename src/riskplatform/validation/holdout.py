@@ -7,20 +7,18 @@ tuned or chosen here; every table is the pre-declared one.
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from riskplatform.features.compute import BASE_FEATURES
 from riskplatform.models.learners import full_ladder
 from riskplatform.risk import backtest as rb
-from riskplatform.risk import stress as rs
 from riskplatform.risk.engine import all_estimates
 from riskplatform.strategy import overlay as ov
 
-from .freeze import MANIFEST_NAME, RESULTS_NAME, holdout_already_run, verify
+from .freeze import RESULTS_NAME, holdout_already_run, verify
 from .report import fold_mean_table, pairwise_tests
 from .walkforward import evaluate, make_folds, run_walk_forward
 
@@ -81,9 +79,9 @@ def render_report(manifest: dict, tables: dict, meta: dict) -> str:
         f"*Run (UTC): {meta['run_utc']}  |  freeze_id: `{manifest['freeze_id']}`  |  freeze commit: `{manifest['git_sha']}`*",
         f"*Holdout: {meta['first_date']} to {meta['last_date']}; evaluated exactly once.*",
         "",
-        "Every table below was specified before the holdout was evaluated. Nothing was tuned, "
+        ("Every table below was specified before the holdout was evaluated. Nothing was tuned, "
         "selected, or changed after seeing these numbers. See the freeze manifest for the exact "
-        "code, configuration, and model definitions.",
+        "code, configuration, and model definitions."),
         "",
         "## Pre-declared hypotheses", "",
     ]
@@ -100,8 +98,8 @@ def render_report(manifest: dict, tables: dict, meta: dict) -> str:
               "### Net Sharpe across lag / cost / target-volatility settings", "", _md(o["sensitivity"], 3)]
     lines += ["## VaR / ES backtest on the holdout", "", _md(tables["risk"].drop(
         columns=["basel_green", "basel_yellow", "basel_red"])),
-              f"Low power: at 99% only about {tables['risk'].query('conf == 0.99')['expected'].iloc[0]} "
-              "exceptions are expected, so these tests can reject only gross miscalibration.", ""]
+              (f"Low power: at 99% only about {tables['risk'].query('conf == 0.99')['expected'].iloc[0]} "
+              "exceptions are expected, so these tests can reject only gross miscalibration."), ""]
     return "\n".join(lines)
 
 
@@ -151,7 +149,7 @@ def run(engine, cfg: dict, repo: Path, pkg_root: Path, manifest_path: Path, chec
         rk = risk_tables(port, cfg, first, last)
 
         report = render_report(manifest, {"classification": cls, "overlay": ov_t, "risk": rk},
-                               {"run_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                               {"run_utc": datetime.now(UTC).isoformat(timespec="seconds"),
                                 "first_date": str(first.date()), "last_date": str(last.date())})
         n = write_walk_forward(engine, cfg, specs, result.preds, metrics, result.fold_info, result.trials,
                                frame_hash(frame), run_id, purpose="final_holdout")

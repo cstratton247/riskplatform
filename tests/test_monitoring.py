@@ -1,7 +1,15 @@
 import numpy as np
 import pandas as pd
 
-from riskplatform.monitoring.drift import Binner, feature_drift, fold_drift, ks_distance, monitor_summary, null_ks, psi
+from riskplatform.monitoring.drift import (
+    Binner,
+    feature_drift,
+    fold_drift,
+    ks_distance,
+    monitor_summary,
+    null_ks,
+    psi,
+)
 from riskplatform.validation.walkforward import make_folds, split_fold
 
 
@@ -58,7 +66,6 @@ def test_psi_cap_is_what_made_version_one_blind():
 
 
 def test_flags_shifted_features_and_mostly_not_unchanged_ones():
-    rng = np.random.default_rng(5)
     n_ref, n_cur = 3000, 126
     feats = [f"f{i}" for i in range(20)]
     ref = pd.DataFrame({f: _ar(n_ref, i) for i, f in enumerate(feats)})

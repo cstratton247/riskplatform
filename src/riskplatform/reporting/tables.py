@@ -153,12 +153,12 @@ def drift_statements(d: dict) -> list[str]:
     """Rule-based statements from the stored drift payload (`riskplatform monitor`)."""
     meta = d["meta"]
     latest, hist = pd.DataFrame(d["latest"]), pd.DataFrame(d["fold_history"])
-    day = lambda x: str(x)[:10]                                                  # noqa: E731
+    day = lambda x: str(x)[:10]
     k, n = int(latest["flagged"].sum()), len(latest)
-    out = [f"Latest window {day(meta['window_start'])} to {day(meta['window_end'])} ({meta['window_days']} days) against the "
+    out = [(f"Latest window {day(meta['window_start'])} to {day(meta['window_end'])} ({meta['window_days']} days) against the "
            f"training period {day(meta['reference_start'])} to {day(meta['reference_end'])}: status `{d['status']}`; {k} of {n} "
            f"features flagged ({k / n:.0%}); review at {meta['alert_share']:.0%}. About 5% of features ({0.05 * n:.1f} of {n}) are "
-           "expected to be flagged by chance when nothing has changed."]
+           "expected to be flagged by chance when nothing has changed.")]
     for r in latest[latest["flagged"]].sort_values("ks", ascending=False).itertuples():
         extra = f", {r.share_outside_range:.1%} of days outside the training range" if r.share_outside_range and r.share_outside_range > 0 else ""
         out.append(f"`{r.feature}` flagged: KS {r.ks:.2f} against a threshold of {r.ks_null_p95:.2f}{extra}; mean shift {r.mean_shift_sd:+.1f} sd.")

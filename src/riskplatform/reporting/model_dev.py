@@ -6,7 +6,7 @@ import json
 import pandas as pd
 
 from .data import ReportData
-from .tables import bullets, fmt, md_table
+from .tables import bullets, md_table
 
 MACRO_DESC = {
     "DFF": ("Effective federal funds rate", "daily", "rule lag: one US-federal business day"),
@@ -49,10 +49,10 @@ def render(rd: ReportData) -> str:
     c, t, v, o, r = rd.cfg, rd.cfg["target"], rd.cfg["validation"], rd.cfg["overlay"], rd.cfg["risk"]
     L = [header(rd, "Model Development Document"), "## 1. Purpose and intended use\n"]
     L.append(bullets([
-        "**Core question:** can public market and economic data forecast periods of elevated S&P 500 volatility, "
-        "and does that forecast improve a risk-management decision beyond established benchmarks?",
-        "**Intended use:** research and demonstration of a point-in-time, leakage-controlled modeling process. "
-        "Outputs are decision support, not automated decisions.",
+        ("**Core question:** can public market and economic data forecast periods of elevated S&P 500 volatility, "
+        "and does that forecast improve a risk-management decision beyond established benchmarks?"),
+        ("**Intended use:** research and demonstration of a point-in-time, leakage-controlled modeling process. "
+        "Outputs are decision support, not automated decisions."),
         "**Not intended for:** capital, regulatory, pricing or trading use; multi-asset conclusions (Tier 1 studies one index).",
     ]))
     L.append("## 2. Data\n")
@@ -63,13 +63,13 @@ def render(rd: ReportData) -> str:
                            "availability": MACRO_DESC.get(s, ("", "", ""))[2]} for s in c["data"]["fred_series"]])
     L.append("\nEconomic series (FRED / ALFRED):\n\n" + md_table(macro, index=False))
     L.append(bullets([
-        f"**Coverage:** prices {rd.price_coverage[0]} to {rd.price_coverage[1]}; modeling sample starts {v['modeling_start']}; "
-        f"walk-forward test years {v['test_years'][0]}-{v['test_years'][1]}; final holdout from {v['final_holdout_start']}.",
-        "**Point-in-time policy:** revised monthly series (unemployment, CPI) are read through vintage tables so each date sees only "
+        (f"**Coverage:** prices {rd.price_coverage[0]} to {rd.price_coverage[1]}; modeling sample starts {v['modeling_start']}; "
+        f"walk-forward test years {v['test_years'][0]}-{v['test_years'][1]}; final holdout from {v['final_holdout_start']}."),
+        ("**Point-in-time policy:** revised monthly series (unemployment, CPI) are read through vintage tables so each date sees only "
         "the value published and current on that date; daily series are available one US-federal business day after observation. "
-        "All macro reads go through `macro.latest_known_as_of` or its vectorized mirror, which is tested against a brute-force reference.",
-        "**Vendor:** prices come from Yahoo Finance through an adapter interface (development use only; its terms do not permit "
-        "redistribution, so a licensed source must replace it before any public deployment).",
+        "All macro reads go through `macro.latest_known_as_of` or its vectorized mirror, which is tested against a brute-force reference."),
+        ("**Vendor:** prices come from Yahoo Finance through an adapter interface (development use only; its terms do not permit "
+        "redistribution, so a licensed source must replace it before any public deployment)."),
     ]))
     L.append("### Data-quality controls\n\n" + dq_summary(rd))
     L.append(f"""

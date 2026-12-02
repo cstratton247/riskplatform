@@ -4,11 +4,19 @@ import numpy as np
 import pandas as pd
 
 from riskplatform.analysis.diagnostics import (
-    calibration_fit, calibration_summary, regime_performance, reliability,
+    calibration_fit,
+    calibration_summary,
+    regime_performance,
+    reliability,
 )
 from riskplatform.analysis.importance import (
-    importance_by_regime, permutation_deltas, regime_from_vix, row_log_loss, run_importance,
-    summarize_coefficients, summarize_importance,
+    importance_by_regime,
+    permutation_deltas,
+    regime_from_vix,
+    row_log_loss,
+    run_importance,
+    summarize_coefficients,
+    summarize_importance,
 )
 from riskplatform.analysis.run import compute_analysis, feature_groups
 from riskplatform.features.compute import BASE_FEATURES
@@ -173,8 +181,8 @@ def test_importance_finds_the_proxy_group_and_gives_noise_groups_about_zero():
 
 def test_importance_is_reproducible_for_a_fixed_seed():
     frame, folds = _frame(), make_folds(2016, 2016)
-    kw = dict(required_features=list(BASE_FEATURES), modeling_start=MODELING_START, holdout_start=HOLDOUT,
-              feature_groups=feature_groups(), n_repeats=3, seed=11)
+    kw = {"required_features": list(BASE_FEATURES), "modeling_start": MODELING_START, "holdout_start": HOLDOUT,
+              "feature_groups": feature_groups(), "n_repeats": 3, "seed": 11}
     a = run_importance(frame, _specs(), folds, **kw)["features"]["delta"].to_numpy()
     b = run_importance(frame, _specs(), folds, **kw)["features"]["delta"].to_numpy()
     assert np.array_equal(a, b)
@@ -182,8 +190,8 @@ def test_importance_is_reproducible_for_a_fixed_seed():
 
 def test_holdout_rows_never_enter_the_analysis():
     frame, folds = _frame(), make_folds(2016, 2016)
-    kw = dict(required_features=list(BASE_FEATURES), modeling_start=MODELING_START, holdout_start=HOLDOUT,
-              feature_groups=feature_groups(), n_repeats=2, seed=0)
+    kw = {"required_features": list(BASE_FEATURES), "modeling_start": MODELING_START, "holdout_start": HOLDOUT,
+              "feature_groups": feature_groups(), "n_repeats": 2, "seed": 0}
     base = run_importance(frame, _specs(), folds, **kw)["features"]["delta"].to_numpy()
     poisoned = frame.copy()
     late = poisoned.index >= pd.Timestamp(HOLDOUT)

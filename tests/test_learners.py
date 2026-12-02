@@ -24,7 +24,7 @@ def test_inner_splits_are_purged_and_chronological():
 
 
 def _run_one(spec, year=2016):
-    _, rows, fold = _train_rows(year)
+    _, _rows, fold = _train_rows(year)
     res = run_walk_forward(_frame(), {spec.name: spec}, [fold], list(BASE_FEATURES), MODELING_START, HOLDOUT)
     return res
 

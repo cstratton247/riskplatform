@@ -26,7 +26,7 @@ INSERT_SQL = text(
 def load_macro(engine: Engine, cfg: dict, series_ids: list[str] | None, api_key: str) -> bool:
     start = date.fromisoformat(cfg["data"]["start_date"])
     wanted = series_ids or cfg["data"]["fred_series"]
-    today = date.today()
+    today = date.today()  # local calendar date, used only for staleness checks
 
     with engine.begin() as conn:
         run_id = conn.execute(

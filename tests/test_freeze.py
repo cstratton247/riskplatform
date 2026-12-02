@@ -143,7 +143,7 @@ def test_holdout_folds_cover_only_the_holdout_and_ignore_own_labels():
 
 
 def test_tables_and_report_render_end_to_end():
-    frame, returns, specs, result = _eval()
+    frame, _returns, _specs, result = _eval()
     cls = ho.classification_tables(result.preds, CFG)
     assert {"metrics", "fold_mean", "tests", "positives_per_fold"} <= set(cls)
     first, last = frame.index[frame.index >= HOLDOUT].min(), result.preds["as_of_date"].max()

@@ -120,7 +120,12 @@ def _pipeline():
     if "pipe" in _STATE:
         return _STATE["pipe"]
     from riskplatform.features.compute import compute_features
-    from riskplatform.features.store import build_and_write_labels, load_feature_inputs, start_run, write_features
+    from riskplatform.features.store import (
+        build_and_write_labels,
+        load_feature_inputs,
+        start_run,
+        write_features,
+    )
     from riskplatform.validation.store import load_modeling_frame
 
     engine, cfg = _engine(), _cfg()
@@ -161,6 +166,7 @@ def _walk_forward():
 # ----------------------------------------------------------------------------- tests
 def test_migrations_apply_once_and_the_database_enforces_its_constraints():
     from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
 
     from riskplatform.migrate import discover, migrate
 
@@ -176,15 +182,13 @@ def test_migrations_apply_once_and_the_database_enforces_its_constraints():
         fid = conn.execute(text("insert into feat.feature_definition (name, version, feature_group, description) "
                                 "values ('it_probe', 1, 'x', 'x') returning feature_id")).scalar_one()
         aid = conn.execute(text("select asset_id from ref.asset where ticker = 'SPY'")).scalar_one()
-    with pytest.raises(Exception):
-        with engine.begin() as conn:
+    with pytest.raises(DBAPIError), engine.begin() as conn:
             conn.execute(text("insert into feat.feature_value (asset_id, as_of_date, feature_id, value) "
                               "values (:a, '2000-01-03', :f, 'NaN'::float8)"), {"a": aid, "f": fid})
     with engine.begin() as conn:
         conn.execute(text("delete from feat.feature_definition where name = 'it_probe'"))
 
-    with pytest.raises(Exception):                                        # overlapping vintages are impossible
-        with engine.begin() as conn:
+    with pytest.raises(DBAPIError), engine.begin() as conn:                                        # overlapping vintages are impossible
             ins = text("insert into macro.observation_vintage (series_id, observation_date, valid_from, valid_to, value) "
                        "values ('UNRATE', '1999-01-01', :a, :b, 1.0)")
             conn.execute(ins, {"a": date(2000, 1, 1), "b": date(2000, 2, 1)})

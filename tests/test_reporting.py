@@ -8,9 +8,13 @@ from riskplatform.models.learners import full_ladder
 from riskplatform.reporting import model_dev, validation_report
 from riskplatform.reporting.data import ReportData
 from riskplatform.reporting.tables import (
-    ALPHA, comparison_lines, fmt, md_table, pr_verdict, scorecard,
+    comparison_lines,
+    fmt,
+    md_table,
+    pr_verdict,
+    scorecard,
 )
-from riskplatform.validation.freeze import HYPOTHESES, spec_summary
+from riskplatform.validation.freeze import spec_summary
 
 CFG = {
     "data": {"start_date": "2004-01-01", "tickers": {"indices": ["^GSPC", "^VIX"], "etfs": ["SPY"]},
@@ -115,12 +119,12 @@ def test_scorecard_reads_both_runs_and_the_overlay_rule():
     ov = pd.DataFrame([{"model_rule": "model_random_forest", "vs": "ewma_vol_target", "sharpe_diff": 0.09,
                         "ci_low": -0.06, "ci_high": 0.25, "p_boot": 0.25, "p_holm": 0.76}])
     sc = scorecard(tests, garch, ov, 0.8, 0.9)
-    h1, h2, h4, h3 = (sc.loc[[i for i in sc.index if i.startswith(h)][0]] for h in ("H1", "H2", "H4", "H3"))
+    h1, h2, h4, h3 = (sc.loc[next(i for i in sc.index if i.startswith(h))] for h in ("H1", "H2", "H4", "H3"))
     assert h1.iloc[0].startswith("Supported") and h1.iloc[1] == "Not supported"
     assert h2.iloc[0] == "Not supported" and h4.iloc[0] == "Not supported"
     assert h3.iloc[0].startswith("Not supported")
     ov.loc[0, ["p_holm"]] = 0.01
-    assert scorecard(tests, garch, ov, 0.8, 0.9).loc[[i for i in sc.index if i.startswith("H3")][0]].iloc[0].startswith("Supported")
+    assert scorecard(tests, garch, ov, 0.8, 0.9).loc[next(i for i in sc.index if i.startswith("H3"))].iloc[0].startswith("Supported")
     assert "robustness" in scorecard({0.8: tests[0.8]}, {}, None, 0.8, None).columns[-1]      # no second run: no crash
 
 
@@ -146,7 +150,7 @@ def test_both_documents_render_with_every_section_and_no_raw_nans():
     assert "not yet evaluated" in rep
     import re
     for doc in (dev, rep):
-        assert not re.search(r"\|\s*nan\s*\|", doc, re.I)            # a NaN in a table cell would show as raw "nan"
+        assert not re.search(r"\|\s*nan\s*\|", doc, re.IGNORECASE)            # a NaN in a table cell would show as raw "nan"
     assert "L5" in rep and "D-03" in rep
 
 
@@ -184,7 +188,7 @@ def _rq3_payload():
     cal = [("har_logit", .889, -.060, .598, 1.184, -.584, .359), ("hist_gb", .577, -.527, .401, .730, -.983, -.153),
            ("logit_full", .501, -.713, .347, .655, -1.104, -.360), ("logit_tuned", .506, -.676, .346, .678, -1.089, -.341),
            ("random_forest", .986, -.067, .737, 1.273, -.541, .337), ("vix_logit", 1.238, .423, .868, 1.787, -.295, 1.253)]
-    calibration = [dict(model=m, slope=s, intercept=i, slope_lo=sl, slope_hi=sh, intercept_lo=il, intercept_hi=ih, n=2768)
+    calibration = [{"model": m, "slope": s, "intercept": i, "slope_lo": sl, "slope_hi": sh, "intercept_lo": il, "intercept_hi": ih, "n": 2768}
                    for m, s, i, sl, sh, il, ih in cal]
     reg = [("har_logit", "calm", 1244, .088, .118, .480, .390, .572), ("har_logit", "normal", 1169, .247, .226, .684, .602, .747),
            ("har_logit", "stressed", 355, .504, .384, .744, .612, .838), ("hist_gb", "calm", 1244, .088, .110, .545, .462, .621),
@@ -195,15 +199,15 @@ def _rq3_payload():
            ("random_forest", "calm", 1244, .088, .116, .537, .468, .619), ("random_forest", "normal", 1169, .247, .244, .676, .597, .760),
            ("random_forest", "stressed", 355, .504, .474, .773, .651, .848), ("vix_logit", "calm", 1244, .088, .114, .401, .322, .495),
            ("vix_logit", "normal", 1169, .247, .213, .539, .458, .623), ("vix_logit", "stressed", 355, .504, .403, .585, .413, .714)]
-    regime = [dict(model=m, regime=r, n=n, prevalence=p, mean_forecast=f, roc_auc=a, roc_auc_lo=lo, roc_auc_hi=hi, log_loss=.5, brier=.2, pr_auc=.4)
+    regime = [{"model": m, "regime": r, "n": n, "prevalence": p, "mean_forecast": f, "roc_auc": a, "roc_auc_lo": lo, "roc_auc_hi": hi, "log_loss": .5, "brier": .2, "pr_auc": .4}
               for m, r, n, p, f, a, lo, hi in reg]
-    groups = [dict(model="hist_gb", group="returns", n_features=4, mean_delta=.0511, delta_per_feature=.0128, folds_positive=10, n_folds=11),
-              dict(model="hist_gb", group="implied_vol", n_features=4, mean_delta=.0146, delta_per_feature=.0037, folds_positive=10, n_folds=11),
-              dict(model="logit_full", group="implied_vol", n_features=4, mean_delta=.1674, delta_per_feature=.0419, folds_positive=10, n_folds=11),
-              dict(model="logit_full", group="returns", n_features=4, mean_delta=.0699, delta_per_feature=.0175, folds_positive=10, n_folds=11)]
-    feats = [dict(model="hist_gb", feature="ret_21d", mean_delta=.0355, sd_across_folds=.0371, folds_positive=9, n_folds=11),
-             dict(model="hist_gb", feature="vix_chg_5d", mean_delta=.0107, sd_across_folds=.0135, folds_positive=10, n_folds=11),
-             dict(model="logit_full", feature="vix_level", mean_delta=.1555, sd_across_folds=.1309, folds_positive=10, n_folds=11)]
+    groups = [{"model": "hist_gb", "group": "returns", "n_features": 4, "mean_delta": .0511, "delta_per_feature": .0128, "folds_positive": 10, "n_folds": 11},
+              {"model": "hist_gb", "group": "implied_vol", "n_features": 4, "mean_delta": .0146, "delta_per_feature": .0037, "folds_positive": 10, "n_folds": 11},
+              {"model": "logit_full", "group": "implied_vol", "n_features": 4, "mean_delta": .1674, "delta_per_feature": .0419, "folds_positive": 10, "n_folds": 11},
+              {"model": "logit_full", "group": "returns", "n_features": 4, "mean_delta": .0699, "delta_per_feature": .0175, "folds_positive": 10, "n_folds": 11}]
+    feats = [{"model": "hist_gb", "feature": "ret_21d", "mean_delta": .0355, "sd_across_folds": .0371, "folds_positive": 9, "n_folds": 11},
+             {"model": "hist_gb", "feature": "vix_chg_5d", "mean_delta": .0107, "sd_across_folds": .0135, "folds_positive": 10, "n_folds": 11},
+             {"model": "logit_full", "feature": "vix_level", "mean_delta": .1555, "sd_across_folds": .1309, "folds_positive": 10, "n_folds": 11}]
     return {"meta": {"regimes": {"calm_max": 15.0, "stressed_min": 25.0}}, "calibration": calibration,
             "regime_performance": regime, "group_importance": groups, "feature_importance": feats,
             "disclosures": ["Importance describes reliance, not causation."]}
@@ -241,7 +245,7 @@ def test_rq3_section_and_findings_appear_only_with_the_payload():
     assert "overconfident" in text and "`logit_full`" in text and "random_forest" not in text.split("overconfident")[1].split(".")[0]
     assert "Within calm-market days no model shows demonstrated ranking skill" in text
     import re
-    assert not re.search(r"\|\s*nan\s*\|", rep, re.I)
+    assert not re.search(r"\|\s*nan\s*\|", rep, re.IGNORECASE)
 
 
 def test_es_finding_fires_only_for_a_rejected_es_and_names_the_direction():
@@ -264,10 +268,10 @@ def _drift_payload(status="ok", stale=False):
              ("t10y2y_level", .665, .917, False, 0.0, -.716, .667, .583, False),
              ("dgs10_chg_5d", .271, .261, True, 0.0, .247, 1.0, 1.0, True),
              ("vix_level", .299, .760, False, 0.0, -.216, 1.0, 1.0, True)]
-    latest = [dict(feature=f, ks=k, ks_null_p95=t, shifted=sh, share_outside_range=o, psi=1.0, mean_shift_sd=m, power_up=pu,
-                   power_down=pd_, detects_shift=ds, out_of_range=o >= .05, flagged=sh or o >= .05)
+    latest = [{"feature": f, "ks": k, "ks_null_p95": t, "shifted": sh, "share_outside_range": o, "psi": 1.0, "mean_shift_sd": m, "power_up": pu,
+                   "power_down": pd_, "detects_shift": ds, "out_of_range": o >= .05, "flagged": sh or o >= .05}
               for f, k, t, sh, o, m, pu, pd_, ds in feats]
-    hist = [dict(fold=f"wf_{y}", n_days=252, n_features=25, n_shifted=s_, n_out_of_range=o, n_flagged=n, share_flagged=n / 25, share_blind=.08)
+    hist = [{"fold": f"wf_{y}", "n_days": 252, "n_features": 25, "n_shifted": s_, "n_out_of_range": o, "n_flagged": n, "share_flagged": n / 25, "share_blind": .08}
             for y, s_, o, n in [(2016, 0, 0, 0), (2017, 10, 6, 10), (2018, 0, 0, 0), (2020, 0, 3, 3), (2022, 7, 2, 8)]]
     return {"meta": {"window_days": 126, "alert_share": .25, "range_share": .05, "probe_sd": 2.0, "probe_power": .8,
                      "window_start": "2026-06-03T00:00:00", "window_end": "2026-12-01T00:00:00",
@@ -301,4 +305,19 @@ def test_drift_section_and_findings_appear_only_with_the_payload():
     t2 = validation_report.findings(rd)
     assert t2["finding"].str.contains("`review`").any() and t2["finding"].str.contains("40 business days old").any()
     import re
-    assert not re.search(r"\|\s*nan\s*\|", rep, re.I)
+    assert not re.search(r"\|\s*nan\s*\|", rep, re.IGNORECASE)
+
+
+def test_fixed_threshold_section_and_finding():
+    rd = _rd()
+    assert "fixed volatility threshold" not in validation_report.render(rd)
+    block = _block(h1_win=False)
+    block["prevalence"] = pd.Series([0.0, 0.35], index=["wf_2013", "wf_2014"])
+    rd.fixed = {"level": 0.20, "block": block}
+    rep = validation_report.render(rd)
+    assert "Robustness: fixed volatility threshold (20% annualized)" in rep
+    assert "years with no elevated days (wf_2013) have undefined PR-AUC" in rep
+    text = " ".join(validation_report.findings(rd)["finding"])
+    assert "H1 result (ML beats HAR) holds under the primary label but not under the fixed 20% volatility label" in text
+    rd.fixed = {"level": 0.20, "block": _block(h1_win=True)}
+    assert "under the fixed 20%" not in " ".join(validation_report.findings(rd)["finding"])

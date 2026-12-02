@@ -6,7 +6,11 @@ from riskplatform.features.labels import make_labels
 from riskplatform.models.benchmarks import default_ladder
 from riskplatform.validation.metrics import classification_metrics
 from riskplatform.validation.walkforward import (
-    eligible_rows, evaluate, make_folds, run_walk_forward, split_fold,
+    eligible_rows,
+    evaluate,
+    make_folds,
+    run_walk_forward,
+    split_fold,
 )
 
 MODELING_START = "2006-01-01"
@@ -108,3 +112,26 @@ def test_metrics_known_values():
     assert np.isclose(m["log_loss"], expected_ll)
     const = classification_metrics([0, 1, 0, 1], [0.5, 0.5, 0.5, 0.5])       # constant scores must not crash
     assert np.isclose(const["roc_auc"], 0.5) and np.isclose(const["ece"], 0.0)
+
+
+def test_years_with_no_elevated_days_give_undefined_fold_metrics_not_crashes():
+    import numpy as np
+
+    from riskplatform.validation.report import fold_mean_table
+    from riskplatform.validation.stats import paired_fold_bootstrap
+    from riskplatform.validation.walkforward import evaluate
+
+    rng = np.random.default_rng(2)
+    rows = []
+    for fold, pos in (("wf_2016", 0.0), ("wf_2017", 0.0), ("wf_2018", 0.3)):
+        y = (rng.random(200) < pos).astype(int)
+        for model, noise in (("har_logit", 0.3), ("random_forest", 0.2), ("prevalence", 0.0)):
+            p = np.clip(0.2 + 0.5 * y + rng.normal(0, noise, 200), 0.01, 0.99) if noise else np.full(200, 0.1)
+            rows.append(pd.DataFrame({"model": model, "fold": fold, "as_of_date": pd.bdate_range("2016-01-01", periods=200), "prob": p, "y": y}))
+    preds = pd.concat(rows, ignore_index=True)
+    table = fold_mean_table(evaluate(preds))
+    assert table["pr_auc"].notna().all()                         # averaged over the one fold where it is defined
+    folds = [(g["y"].to_numpy(int), g["prob"].to_numpy(), preds[(preds["model"] == "har_logit") & (preds["fold"] == f)]["prob"].to_numpy())
+             for f, g in preds[preds["model"] == "random_forest"].groupby("fold")]
+    out = paired_fold_bootstrap(folds, 60, 10, 1)
+    assert all(np.isfinite(v) for v in out.values())

@@ -2,8 +2,14 @@ import numpy as np
 import pandas as pd
 
 from riskplatform.strategy.overlay import (
-    BASELINES, build_weights, episode_table, ewma_vol, max_drawdown, performance,
-    run_backtest, sharpe_tests,
+    BASELINES,
+    build_weights,
+    episode_table,
+    ewma_vol,
+    max_drawdown,
+    performance,
+    run_backtest,
+    sharpe_tests,
 )
 from riskplatform.validation.stats import paired_sharpe_bootstrap, sharpe
 

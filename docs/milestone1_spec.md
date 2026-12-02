@@ -1,7 +1,7 @@
 # Milestone 1 Specification: Financial Risk & Predictive Analytics Platform
 
-**Status:** Draft v0.2 (open decisions resolved)
-**Date:** 2026-10-07
+**Status:** v0.3 (reconciled with the built system; see the change log in section 14)
+**Date:** 2026-12-02 (v0.1 and v0.2 dated 2026-10-07)
 **Scope:** Tier 1 (S&P 500 market-level study). Tier 2 (asset panel) is specified only where the design must anticipate it.
 
 This document fixes the target definition, data sources, time periods, leakage controls, evaluation plan, and non-functional requirements **before any modeling code is written**. Changes after results are seen must be logged in the Change Log (Section 14), not made silently.
@@ -51,7 +51,7 @@ y_t = 0  otherwise
 **Critical detail:** `RV_fwd(s)` is only fully observed once day `s + 5` has closed. At the close of day `t`, the latest fully known value is `RV_fwd(t - 5)`. The threshold must therefore be computed from `s <= t - 5`. Using `s <= t` would leak information from `t+1 ... t+5`.
 
 - **Primary quantile:** 80th percentile (about 20% positive prevalence).
-- **Sensitivity:** 90th percentile, and a fixed-threshold variant for comparison.
+- **Sensitivity:** 90th percentile (`rv5_q90`), and a fixed-level variant (`rv5_fixed20`): `RV_fwd(t)` above 20% annualized, with no trailing statistic at all. The 20% level was declared before the fixed-level results were seen (log, v0.3).
 - **Warm-up:** the first 252 + 5 observations produce no label and are excluded.
 
 ### 2.3 Prediction timestamp
@@ -208,7 +208,7 @@ The 2024-onward holdout is evaluated **once**, after the model, features, thresh
 | **PR-AUC** (against prevalence baseline) | **Primary**, since the positive class is a minority |
 | ROC-AUC | Secondary |
 | Brier score, log loss | Probability quality |
-| Calibration curve and ECE | Is "70%" actually about 70%? |
+| Calibration: ECE, calibration slope and intercept (block-bootstrap intervals), reliability bins | Is "70%" actually about 70%? A slope below 1 means overconfident |
 | Precision/recall at declared operating thresholds | Decision relevance |
 
 **Regression track:** QLIKE (primary, robust to noisy volatility proxies) and MSE on variance.
@@ -218,7 +218,8 @@ The 2024-onward holdout is evaluated **once**, after the model, features, thresh
 - **Forecast comparison:** Diebold-Mariano test with Newey-West HAC variance (lag `h - 1 = 4`) and the Harvey-Leybourne-Newbold small-sample correction.
 - **Confidence intervals:** stationary (block) bootstrap, expected block length about 20 days, because overlapping 5-day labels are autocorrelated and an i.i.d. bootstrap understates uncertainty.
 - **AUC comparisons** use the block bootstrap (DeLong assumes independent observations, which does not hold here).
-- **Regime breakdown:** performance reported separately for calm, stressed, and crisis periods, since an average can hide a model that only works in one regime.
+- **Regime breakdown:** performance reported separately by VIX level on the forecast date: calm (below 15), normal (15 to 25) and stressed (25 and above). There is no separate crisis bucket; crisis days fall inside stressed. ROC-AUC carries block-bootstrap intervals, and an interval containing 0.5 is reported as no demonstrated skill. PR-AUC is not compared across regimes because base rates differ. An average can hide a model that only works in one regime.
+- **Drivers:** out-of-sample permutation importance on the test folds (single features and related groups permuted jointly); descriptive of what a model relies on, not causal.
 - **Stability:** performance by fold, not only pooled.
 
 ---
@@ -244,7 +245,7 @@ The 2024-onward holdout is evaluated **once**, after the model, features, thresh
 | VaR/ES methods | Historical, parametric (normal and Student-t), filtered historical simulation (GARCH-filtered), Monte Carlo |
 | Confidence levels | 95% and 99%, 1-day horizon (10-day as an extension) |
 | VaR backtests | Kupiec proportion-of-failures, Christoffersen independence and conditional coverage, Basel traffic-light (250 obs, 99% VaR: green 0-4, yellow 5-9, red 10+ exceptions) |
-| ES backtest | Exceedance-based comparison; formal ES test as an extension |
+| ES backtest | Exceedance-based ratio, plus a formal ES exceedance test (bootstrap, Holm-adjusted across all tests); built (v0.3) |
 | Stress scenarios | Historical replays (2008, March 2020, 2022), plus hypothetical shocks: volatility spike, equity decline, correlation increase |
 | Portfolio metrics | Volatility, max drawdown, VaR, ES, Sharpe, beta, correlation |
 
@@ -269,7 +270,20 @@ These are **targets to be measured and reported**, not claims.
 | Historical VaR, 10k days x 50 assets | < 100 ms (vectorized) |
 | Monte Carlo VaR, 100k paths | < 2 s |
 
-Measured with `pytest-benchmark` (library code), a load-test tool such as `locust` or `k6` (API), and `EXPLAIN ANALYZE` before and after indexing (SQL).
+Measured with `riskplatform bench` (standard-library HTTP load generator against the real API in its own process, `EXPLAIN ANALYZE` on the served queries, and durations read from `ops.pipeline_run`), which writes `docs/generated/performance.md`; and with timing assertions in the test suite. `pytest-benchmark`, `locust` and `k6` were not used.
+
+**Measurement status** (2026-12-02, developer laptop, Windows 11, 12 logical CPUs, PostgreSQL 16 in Docker, one uvicorn worker, client on the same machine):
+
+| Item | Status |
+|------|--------|
+| API p95 < 100 ms | **Met for sequential requests**: worst endpoint p95 was 31 ms uncached and 15 ms cached. **Not met under 16 concurrent connections on one worker**: p95 was 86 to 375 ms uncached (4 of 6 endpoints above 100 ms) and 14 to 182 ms cached (`/health` and the 1,000-row predictions endpoint above 100 ms), because requests queue behind one worker. Not a capacity claim |
+| Monte Carlo VaR, 100k paths | Enforced by a timing assertion in `tests/test_risk.py` (10-day horizon, 100k paths, under 2 s) |
+| Full feature rebuild (< 60 s) | **Met**: 5.9 s latest run, median 6.2 s over 7 runs, from `ops.pipeline_run` |
+| Full walk-forward run, all models (< 15 min) | **Met**: 112 s (111.8 s recorded, 1 m 56 s wall clock with startup), 9 models, 11 annual folds, 121 inner-CV fits, 24,912 predictions. Earlier run records timed only the database write and were corrected on 2026-12-02. For scale, the RQ3 analysis, which refits models and permutes features, took 1,144 s |
+| Daily pipeline end to end | Not yet measured as one unit |
+| Historical VaR, 10k days x 50 assets | Not measured: Tier 1 is a single index; no 50-asset panel exists |
+
+One query changed because of measurement: the latest-features read scanned the whole feature table (32.7 ms in `EXPLAIN ANALYZE`) and now reads the primary-key index (0.09 ms).
 
 ### 11.3 Engineering requirements
 
@@ -279,7 +293,7 @@ Measured with `pytest-benchmark` (library code), a load-test tool such as `locus
 - **Versioning:** every feature row and prediction carries `feature_version`, `model_version`, and an `as_of` timestamp. A lightweight model registry records training window, feature list, data hash, metrics, and artifact path.
 - **Config-driven:** tickers, windows, horizons, thresholds, costs, and lags live in versioned config files.
 - **Vectorized computation:** no per-row Python loops in features or the risk engine.
-- **Observability:** structured logs, a `pipeline_runs` table, and drift monitoring on features and prediction distributions.
+- **Observability:** structured logs, an `ops.pipeline_run` table, and feature drift monitoring (`riskplatform monitor`, stored as `serve.result['drift_latest']`): a Kolmogorov-Smirnov distance compared with the 95th percentile of the same statistic over random reference windows, a training-range check, a state-independent power test that names features the monitor cannot see shifting ("blind"), and a staleness check. PSI is reported but does not flag, because it saturates. Prediction-distribution drift is not monitored yet.
 
 ---
 
@@ -316,7 +330,7 @@ Each item has a control and, where possible, an automated test.
 **Code**
 
 - Installable `riskplatform` package with tests (unit, leakage, benchmark)
-- PostgreSQL schema with migrations (Alembic)
+- PostgreSQL schema with numbered SQL migrations applied by `riskplatform migrate` (recorded in `ops.schema_migration`; see decision 8)
 - FastAPI service and a Streamlit front end
 - `docker-compose.yml` reproducing the full stack
 
@@ -336,7 +350,7 @@ Suggested three-week rhythm: **week 1** data layer, target, benchmarks, harness;
 
 ## 14. Open decisions and change log
 
-**Resolved decisions (v0.2)**
+**Resolved decisions (v0.2; rows 5 to 8 added in v0.3)**
 
 | # | Decision | Choice | Rationale |
 |---|----------|--------|-----------|
@@ -344,6 +358,10 @@ Suggested three-week rhythm: **week 1** data layer, target, benchmarks, harness;
 | 2 | Macro data timing | **ALFRED vintages for revised monthly series; rule-based 1-business-day lag for daily series; fixed lags as a sensitivity check** | Closest to what was actually known on each date; avoids look-ahead from revisions |
 | 3 | Gradient boosting library | **scikit-learn `HistGradientBoosting`** (LightGBM optional later) | Fewer dependencies, native integration with scikit-learn pipelines and custom purged splitters, simpler reproducibility |
 | 4 | HYG features | **Ablation only** | HYG starts in 2007; keeps the primary sample uniform from 2006 |
+| 5 | Fixed-level label robustness | **20% annualized** `RV_fwd`, declared before its results | A level no trailing statistic can move, so it tests whether results depend on the adaptive threshold |
+| 6 | Regime definition | **VIX < 15 calm, 15 to 25 normal, >= 25 stressed**, on the forecast date | Round, conventional cutoffs set before the breakdown was run; used only to group days for reporting |
+| 7 | Drift policy | **Alert when >= 25% of features flag; range share 5%; probe shift 2 sd at 80% power**; settings live in `config.yaml` | Policy choices, not tuned on results; they examine features only, never labels or outcomes |
+| 8 | Migration tooling | **Plain numbered SQL files with a small runner** (not Alembic) | No extra dependency, readable SQL, and an integration test applies them to a scratch database and checks they apply once |
 
 **Change log**
 
@@ -351,3 +369,11 @@ Suggested three-week rhythm: **week 1** data layer, target, benchmarks, harness;
 |------|--------|--------|-----------------------------|
 | 2026-10-07 | v0.1 draft | Initial | n/a |
 | 2026-10-07 | v0.2: resolved the four open decisions; macro timing moved to ALFRED vintages | Closer to point-in-time accuracy | No (no modeling done yet) |
+| 2026-12-02 | v0.3: reconciled this document with what was built. Rows below were applied between v0.2 and this date and are recorded retrospectively, so they carry no day-level dates | The spec must match the code before the freeze records its hash | See rows |
+| (before v0.3) | Added H4, the GJR-GARCH benchmark, as its own hypothesis family | The ladder lacked a volatility-model benchmark | **Yes**: walk-forward results had been seen. Flagged in the freeze manifest |
+| (before v0.3) | Added the RQ3 analysis (permutation importance, calibration with intervals, VIX-regime breakdown) | Explain what the models rely on and where they have skill | **Yes**: walk-forward predictions existed. It is descriptive, tests no new hypothesis and changes no model |
+| (before v0.3) | Built the formal ES exceedance test; added a Holm adjustment across its eight tests | Exceedance ratios alone cannot say whether understatement is significant; the unadjusted p-values over-reject | **Yes**: the risk table was seen. Holm only makes the tests stricter |
+| (before v0.3) | Drift monitor replaced twice: PSI flagging, then KS plus range check, then a state-independent power test | The first version saturated (fired on 17 of 25 features in 2017 against its own acceptance check); the second reported "blind" features using the current window's values | **Yes**, feature distributions only. No label, prediction or outcome was examined, and no model changed |
+| (before v0.3) | Added the fixed 20% annualized label as a robustness check | Show results do not depend on the adaptive threshold | No: the level was declared before its results. The result was then seen and reported either way |
+| 2026-12-02 | Added `riskplatform bench`; rewrote the latest-features SQL after `EXPLAIN ANALYZE` showed a full-table scan | Measure runtime budgets (11.2) instead of asserting them | n/a: no modeling effect |
+| 2026-12-02 | Pinned an explicit ruff rule set; cleaned lint findings in code and tests | Reproducible linting independent of tool version | n/a: no behavior change |

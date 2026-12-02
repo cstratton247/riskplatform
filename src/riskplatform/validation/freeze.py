@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 FROZEN_DIRS = ["features", "models", "validation", "strategy", "risk", "ingest"]
@@ -60,7 +60,7 @@ def manifest_id(manifest: dict) -> str:
 
 
 def _git(repo: Path, *args: str):
-    return subprocess.run(["git", *args], capture_output=True, text=True, cwd=repo)
+    return subprocess.run(["git", *args], capture_output=True, text=True, cwd=repo, check=False)
 
 
 def git_state(repo: Path) -> dict | None:
@@ -93,7 +93,7 @@ def build_manifest(
     hashes = file_hashes(pkg_root)
     manifest = {
         "version": 1,
-        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "git_sha": git["sha"] if git else None,
         "git_dirty_at_freeze": git["dirty"] if git else None,
         "frozen_config_sections": {k: cfg[k] for k in FROZEN_CONFIG_SECTIONS if k in cfg},

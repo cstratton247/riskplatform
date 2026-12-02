@@ -7,6 +7,7 @@ from datetime import date, datetime
 
 import numpy as np
 import pandas as pd
+
 from .data import ReportData
 from .model_dev import dq_summary  # noqa: F401  (kept for symmetry with the documents)
 from .tables import scorecard
@@ -82,7 +83,7 @@ def build_payloads(rd: ReportData) -> dict[str, dict]:
                        "monte_carlo": to_jsonable(r["mc"]), "coverage": [r["port_first"], r["port_last"]]}
     d = rd.dq
     out["data_quality"] = {
-        "meta": meta, "n_checks": int(len(d)), "n_failed": int((~d["passed"]).sum()) if not d.empty else 0,
+        "meta": meta, "n_checks": len(d), "n_failed": int((~d["passed"]).sum()) if not d.empty else 0,
         "failed": frame_to_records(d[~d["passed"]], index=False) if not d.empty else [],
         "price_coverage": list(rd.price_coverage)}
     if rd.manifest:

@@ -1,6 +1,6 @@
 # Independent Validation Report
 
-*Generated 2026-12-02T19:19:59+00:00 UTC from the database and code at commit `5653f11a12`; freeze `3c28bc8ea8ad` (commit `1b204dda0b`). Every number below is produced by code from stored results.*
+*Generated 2026-12-02T21:32:49+00:00 UTC from the database and code at commit `0e4d7103b1`; freeze `3c28bc8ea8ad` (commit `1b204dda0b`). Every number below is produced by code from stored results.*
 
 ## 1. Executive summary
 - Primary label (quantile 0.80): best fold-averaged PR-AUC is `logit_full` (0.503); best log loss `random_forest` (0.436); best Brier `random_forest` (0.137).
@@ -100,7 +100,7 @@ PR-AUC by test year:
 | scope | garch_logit | har_logit | hist_gb | logit_full | logit_tuned | persistence_logit | prevalence | random_forest | vix_logit |
 |---|---|---|---|---|---|---|---|---|---|
 | wf_2013 | 0.145 | 0.128 | 0.154 | 0.262 | 0.262 | 0.155 | 0.103 | 0.210 | 0.295 |
-| wf_2014 | 0.476 | 0.370 | 0.294 | 0.568 | 0.559 | 0.397 | 0.234 | 0.567 | 0.605 |
+| wf_2014 | 0.476 | 0.370 | 0.294 | 0.572 | 0.559 | 0.397 | 0.234 | 0.567 | 0.605 |
 | wf_2015 | 0.536 | 0.480 | 0.469 | 0.588 | 0.583 | 0.474 | 0.278 | 0.538 | 0.619 |
 | wf_2016 | 0.556 | 0.407 | 0.422 | 0.574 | 0.637 | 0.381 | 0.131 | 0.486 | 0.692 |
 | wf_2017 | 0.097 | 0.083 | 0.165 | 0.137 | 0.095 | 0.107 | 0.104 | 0.136 | 0.137 |
@@ -128,15 +128,15 @@ Share of elevated days per test year (no-skill model's prevalence):
 | wf_2023 | 0.016 |
 ### Pre-declared comparisons (ML vs HAR / VIX)
 
-- `logit_tuned` vs `har_logit`: PR-AUC difference +0.118 (95% CI +0.060 to +0.168; Holm p = 0.006) - supported (CI excludes zero in favor of the model; significant after Holm). Log-loss difference +0.0345 (favors the benchmark; DM Holm p = 0.123, not significant).
-- `logit_tuned` vs `vix_logit`: PR-AUC difference +0.031 (95% CI -0.028 to +0.073; Holm p = 0.548) - not distinguishable from zero. Log-loss difference +0.0266 (favors the benchmark; DM Holm p = 0.303, not significant).
+- `logit_tuned` vs `har_logit`: PR-AUC difference +0.118 (95% CI +0.060 to +0.168; Holm p = 0.006) - supported (CI excludes zero in favor of the model; significant after Holm). Log-loss difference +0.0346 (favors the benchmark; DM Holm p = 0.121, not significant).
+- `logit_tuned` vs `vix_logit`: PR-AUC difference +0.031 (95% CI -0.028 to +0.073; Holm p = 0.548) - not distinguishable from zero. Log-loss difference +0.0267 (favors the benchmark; DM Holm p = 0.300, not significant).
 - `hist_gb` vs `har_logit`: PR-AUC difference +0.032 (95% CI -0.010 to +0.095; Holm p = 0.366) - not distinguishable from zero. Log-loss difference +0.0211 (favors the benchmark; DM Holm p = 0.415, not significant).
 - `hist_gb` vs `vix_logit`: PR-AUC difference -0.054 (95% CI -0.113 to -0.002; Holm p = 0.176) - favors the benchmark (CI excludes zero). Log-loss difference +0.0132 (favors the benchmark; DM Holm p = 0.420, not significant).
 - `random_forest` vs `har_logit`: PR-AUC difference +0.064 (95% CI +0.020 to +0.119; Holm p = 0.020) - supported (CI excludes zero in favor of the model; significant after Holm). Log-loss difference -0.0213 (favors the model; DM Holm p = 0.179, not significant).
 - `random_forest` vs `vix_logit`: PR-AUC difference -0.023 (95% CI -0.070 to +0.018; Holm p = 0.548) - not distinguishable from zero. Log-loss difference -0.0292 (favors the model; DM Holm p = 0.005, significant).
 ### ML vs GARCH (own family; added after first results)
 
-- `logit_tuned` vs `garch_logit`: PR-AUC difference +0.081 (95% CI +0.023 to +0.126; Holm p = 0.006) - supported (CI excludes zero in favor of the model; significant after Holm). Log-loss difference +0.0503 (favors the benchmark; DM Holm p = 0.002, significant).
+- `logit_tuned` vs `garch_logit`: PR-AUC difference +0.081 (95% CI +0.023 to +0.126; Holm p = 0.006) - supported (CI excludes zero in favor of the model; significant after Holm). Log-loss difference +0.0504 (favors the benchmark; DM Holm p = 0.002, significant).
 - `hist_gb` vs `garch_logit`: PR-AUC difference -0.004 (95% CI -0.051 to +0.057; Holm p = 1.000) - not distinguishable from zero. Log-loss difference +0.0369 (favors the benchmark; DM Holm p = 0.031, significant).
 - `random_forest` vs `garch_logit`: PR-AUC difference +0.028 (95% CI -0.010 to +0.070; Holm p = 0.312) - not distinguishable from zero. Log-loss difference -0.0055 (favors the model; DM Holm p = 0.444, not significant).
 ### Robustness: label quantile 0.90
@@ -146,7 +146,7 @@ Share of elevated days per test year (no-skill model's prevalence):
 | vix_logit | 0.405 | 0.740 | 0.096 | 0.332 | 0.103 | 9 |
 | logit_tuned | 0.391 | 0.771 | 0.095 | 0.344 | 0.099 | 8 |
 | random_forest | 0.389 | 0.743 | 0.090 | 0.314 | 0.086 | 7 |
-| logit_full | 0.373 | 0.796 | 0.099 | 0.383 | 0.105 | 8 |
+| logit_full | 0.374 | 0.796 | 0.099 | 0.384 | 0.105 | 8 |
 | garch_logit | 0.347 | 0.675 | 0.091 | 0.316 | 0.089 | 8 |
 | hist_gb | 0.329 | 0.731 | 0.098 | 0.342 | 0.096 | 8 |
 | persistence_logit | 0.318 | 0.664 | 0.095 | 0.332 | 0.100 | 6 |
@@ -159,6 +159,44 @@ Share of elevated days per test year (no-skill model's prevalence):
 - `hist_gb` vs `vix_logit`: PR-AUC difference -0.076 (95% CI -0.152 to -0.018; Holm p = 0.072) - favors the benchmark (CI excludes zero). Log-loss difference +0.0100 (favors the benchmark; DM Holm p = 1.000, not significant).
 - `random_forest` vs `har_logit`: PR-AUC difference +0.084 (95% CI +0.011 to +0.134; Holm p = 0.160) - CI excludes zero in favor of the model, but not significant after Holm correction. Log-loss difference -0.0132 (favors the model; DM Holm p = 1.000, not significant).
 - `random_forest` vs `vix_logit`: PR-AUC difference -0.016 (95% CI -0.080 to +0.026; Holm p = 0.912) - not distinguishable from zero. Log-loss difference -0.0174 (favors the model; DM Holm p = 0.112, not significant).
+### Robustness: fixed volatility threshold (20% annualized)
+
+Elevated means the next 5 days' realized volatility exceeds a fixed level, declared before any results. Unlike the primary label this does not adapt to the volatility regime, so the share of elevated days swings by year; years with no elevated days (wf_2017) have undefined PR-AUC and drop out of the fold averages.
+
+| model | pr_auc | roc_auc | brier | log_loss | ece | folds_beat_har |
+|---|---|---|---|---|---|---|
+| vix_logit | 0.503 | 0.802 | 0.090 | 0.299 | 0.075 | 10 |
+| logit_full | 0.486 | 0.793 | 0.093 | 0.319 | 0.075 | 9 |
+| logit_tuned | 0.482 | 0.784 | 0.090 | 0.311 | 0.064 | 9 |
+| hist_gb | 0.468 | 0.772 | 0.089 | 0.301 | 0.062 | 9 |
+| random_forest | 0.452 | 0.778 | 0.092 | 0.310 | 0.068 | 9 |
+| garch_logit | 0.427 | 0.748 | 0.097 | 0.326 | 0.077 | 9 |
+| persistence_logit | 0.372 | 0.723 | 0.108 | 0.357 | 0.095 | 9 |
+| har_logit | 0.339 | 0.703 | 0.103 | 0.344 | 0.076 | 0 |
+| prevalence | 0.186 | 0.500 | 0.152 | 0.487 | 0.181 | 0 |
+
+Share of elevated days per test year:
+
+| scope | prevalence |
+|---|---|
+| wf_2013 | 0.036 |
+| wf_2014 | 0.063 |
+| wf_2015 | 0.139 |
+| wf_2016 | 0.135 |
+| wf_2017 | 0.000 |
+| wf_2018 | 0.251 |
+| wf_2019 | 0.079 |
+| wf_2020 | 0.411 |
+| wf_2021 | 0.115 |
+| wf_2022 | 0.586 |
+| wf_2023 | 0.048 |
+
+- `logit_tuned` vs `har_logit`: PR-AUC difference +0.144 (95% CI +0.091 to +0.217; Holm p = 0.006) - supported (CI excludes zero in favor of the model; significant after Holm). Log-loss difference -0.0327 (favors the model; DM Holm p = 0.076, not significant).
+- `logit_tuned` vs `vix_logit`: PR-AUC difference -0.021 (95% CI -0.047 to +0.011; Holm p = 0.144) - not distinguishable from zero. Log-loss difference +0.0124 (favors the benchmark; DM Holm p = 0.637, not significant).
+- `hist_gb` vs `har_logit`: PR-AUC difference +0.129 (95% CI +0.076 to +0.198; Holm p = 0.006) - supported (CI excludes zero in favor of the model; significant after Holm). Log-loss difference -0.0427 (favors the model; DM Holm p = 0.000, significant).
+- `hist_gb` vs `vix_logit`: PR-AUC difference -0.035 (95% CI -0.061 to -0.010; Holm p = 0.020) - favors the benchmark (CI excludes zero). Log-loss difference +0.0023 (favors the benchmark; DM Holm p = 0.718, not significant).
+- `random_forest` vs `har_logit`: PR-AUC difference +0.114 (95% CI +0.065 to +0.168; Holm p = 0.006) - supported (CI excludes zero in favor of the model; significant after Holm). Log-loss difference -0.0340 (favors the model; DM Holm p = 0.000, significant).
+- `random_forest` vs `vix_logit`: PR-AUC difference -0.051 (95% CI -0.095 to -0.021; Holm p = 0.006) - favors the benchmark (CI excludes zero). Log-loss difference +0.0110 (favors the benchmark; DM Holm p = 0.285, not significant).
 ### Hypothesis scorecard
 
 | hypothesis | q=0.80 (primary) | q=0.90 (robustness) |
@@ -174,8 +212,8 @@ All figures are out of sample over the walk-forward folds. Regimes by VIX on the
 **What the models rely on** (rise in log loss when a feature group is shuffled; magnitudes are comparable within a model, not across models):
 
 - `hist_gb`: largest per-feature reliance on group `returns` (log-loss rise 0.0128 per feature; positive in 10 of 11 years); top single feature `ret_21d` (0.0355, positive in 9 of 11).
-- `logit_full`: largest per-feature reliance on group `implied_vol` (log-loss rise 0.0419 per feature; positive in 10 of 11 years); top single feature `vix_level` (0.1555, positive in 10 of 11).
-- `logit_tuned`: largest per-feature reliance on group `backward_vol` (log-loss rise 0.0157 per feature; positive in 10 of 11 years); top single feature `vix_level` (0.0489, positive in 10 of 11).
+- `logit_full`: largest per-feature reliance on group `implied_vol` (log-loss rise 0.0419 per feature; positive in 10 of 11 years); top single feature `vix_level` (0.1558, positive in 10 of 11).
+- `logit_tuned`: largest per-feature reliance on group `backward_vol` (log-loss rise 0.0156 per feature; positive in 10 of 11 years); top single feature `vix_level` (0.0490, positive in 10 of 11).
 - `random_forest`: largest per-feature reliance on group `returns` (log-loss rise 0.0093 per feature; positive in 11 of 11 years); top single feature `ret_21d` (0.0203, positive in 9 of 11).
 
 Group importance:
@@ -191,20 +229,20 @@ Group importance:
 | hist_gb | downside | 2 | 0.0002 | 0.0001 | 5 | 11 |
 | hist_gb | backward_vol | 3 | -0.0002 | -0.0001 | 4 | 11 |
 | hist_gb | cross_section | 2 | -0.0002 | -0.0001 | 4 | 11 |
-| logit_full | implied_vol | 4 | 0.1674 | 0.0419 | 10 | 11 |
-| logit_full | backward_vol | 3 | 0.0794 | 0.0265 | 10 | 11 |
-| logit_full | returns | 4 | 0.0699 | 0.0175 | 10 | 11 |
-| logit_full | downside | 2 | 0.0383 | 0.0192 | 8 | 11 |
-| logit_full | range_vol | 2 | 0.0209 | 0.0105 | 9 | 11 |
+| logit_full | implied_vol | 4 | 0.1675 | 0.0419 | 10 | 11 |
+| logit_full | backward_vol | 3 | 0.0793 | 0.0264 | 10 | 11 |
+| logit_full | returns | 4 | 0.0700 | 0.0175 | 10 | 11 |
+| logit_full | downside | 2 | 0.0384 | 0.0192 | 8 | 11 |
+| logit_full | range_vol | 2 | 0.0208 | 0.0104 | 9 | 11 |
 | logit_full | macro | 2 | 0.0031 | 0.0015 | 5 | 11 |
 | logit_full | volume | 1 | 0.0010 | 0.0010 | 6 | 11 |
 | logit_full | rates | 5 | -0.0006 | -0.0001 | 7 | 11 |
 | logit_full | cross_section | 2 | -0.0008 | -0.0004 | 5 | 11 |
-| logit_tuned | returns | 4 | 0.0559 | 0.0140 | 9 | 11 |
-| logit_tuned | backward_vol | 3 | 0.0470 | 0.0157 | 10 | 11 |
+| logit_tuned | returns | 4 | 0.0560 | 0.0140 | 9 | 11 |
+| logit_tuned | backward_vol | 3 | 0.0468 | 0.0156 | 10 | 11 |
 | logit_tuned | implied_vol | 4 | 0.0428 | 0.0107 | 11 | 11 |
-| logit_tuned | downside | 2 | 0.0260 | 0.0130 | 5 | 11 |
-| logit_tuned | range_vol | 2 | 0.0218 | 0.0109 | 10 | 11 |
+| logit_tuned | downside | 2 | 0.0261 | 0.0130 | 5 | 11 |
+| logit_tuned | range_vol | 2 | 0.0216 | 0.0108 | 10 | 11 |
 | logit_tuned | volume | 1 | 0.0026 | 0.0026 | 7 | 11 |
 | logit_tuned | cross_section | 2 | 0.0004 | 0.0002 | 6 | 11 |
 | logit_tuned | macro | 2 | -0.0011 | -0.0006 | 4 | 11 |
@@ -232,7 +270,7 @@ Group importance:
 |---|---|---|---|---|---|---|
 | har_logit | 0.889 | 0.598 | 1.184 | -0.060 | -0.584 | 0.359 |
 | hist_gb | 0.577 | 0.401 | 0.730 | -0.527 | -0.983 | -0.153 |
-| logit_full | 0.501 | 0.347 | 0.655 | -0.713 | -1.104 | -0.360 |
+| logit_full | 0.501 | 0.348 | 0.655 | -0.713 | -1.104 | -0.360 |
 | logit_tuned | 0.506 | 0.346 | 0.678 | -0.676 | -1.089 | -0.341 |
 | random_forest | 0.986 | 0.737 | 1.273 | -0.067 | -0.541 | 0.337 |
 | vix_logit | 1.238 | 0.868 | 1.787 | 0.423 | -0.295 | 1.253 |
@@ -255,7 +293,7 @@ Group importance:
 | logit_full | calm | 1,244 | 0.088 | 0.074 | 0.464 | 0.368 | 0.561 | 0.358 |
 | logit_full | normal | 1,169 | 0.247 | 0.307 | 0.639 | 0.542 | 0.730 | 0.590 |
 | logit_full | stressed | 355 | 0.504 | 0.663 | 0.817 | 0.709 | 0.877 | 0.632 |
-| logit_tuned | calm | 1,244 | 0.088 | 0.077 | 0.443 | 0.357 | 0.539 | 0.347 |
+| logit_tuned | calm | 1,244 | 0.088 | 0.077 | 0.443 | 0.357 | 0.538 | 0.347 |
 | logit_tuned | normal | 1,169 | 0.247 | 0.286 | 0.616 | 0.516 | 0.693 | 0.584 |
 | logit_tuned | stressed | 355 | 0.504 | 0.635 | 0.761 | 0.621 | 0.844 | 0.693 |
 | random_forest | calm | 1,244 | 0.088 | 0.116 | 0.537 | 0.468 | 0.619 | 0.308 |
@@ -302,7 +340,7 @@ Sharpe differences (95% block bootstrap, Holm within family):
 | model_random_forest | buy_hold | 0.100 | -0.147 | 0.334 | 0.580 | 0.852 |
 | model_random_forest | ewma_vol_target | 0.089 | -0.063 | 0.249 | 0.254 | 0.762 |
 | model_random_forest | vix_target | 0.058 | -0.080 | 0.181 | 0.426 | 0.852 |
-| model_logit_tuned | buy_hold | 0.075 | -0.265 | 0.412 | 0.796 | 1.000 |
+| model_logit_tuned | buy_hold | 0.075 | -0.265 | 0.411 | 0.796 | 1.000 |
 | model_logit_tuned | ewma_vol_target | 0.064 | -0.126 | 0.268 | 0.526 | 1.000 |
 | model_logit_tuned | vix_target | 0.033 | -0.132 | 0.211 | 0.744 | 1.000 |
 
@@ -310,9 +348,9 @@ Net Sharpe across lag, cost and target-volatility settings:
 
 | lag | cost_bps | target_vol | buy_hold | static_matched | ewma_vol_target | vix_target | model_random_forest | model_logit_tuned |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 0 | 0.080 | 0.756 | 0.756 | 0.811 | 0.854 | 0.923 | 0.961 |
-| 1 | 0 | 0.100 | 0.756 | 0.756 | 0.822 | 0.851 | 0.923 | 0.961 |
-| 1 | 0 | 0.120 | 0.756 | 0.756 | 0.866 | 0.839 | 0.923 | 0.961 |
+| 1 | 0 | 0.080 | 0.756 | 0.756 | 0.811 | 0.854 | 0.923 | 0.960 |
+| 1 | 0 | 0.100 | 0.756 | 0.756 | 0.822 | 0.851 | 0.923 | 0.960 |
+| 1 | 0 | 0.120 | 0.756 | 0.756 | 0.866 | 0.839 | 0.923 | 0.960 |
 | 1 | 2 | 0.080 | 0.756 | 0.756 | 0.801 | 0.833 | 0.906 | 0.940 |
 | 1 | 2 | 0.100 | 0.756 | 0.756 | 0.814 | 0.831 | 0.906 | 0.940 |
 | 1 | 2 | 0.120 | 0.756 | 0.756 | 0.860 | 0.820 | 0.906 | 0.940 |
@@ -385,7 +423,7 @@ Stress scenarios:
 - Joint shock `stock_bond_selloff` {'SPY': -0.2, 'IEF': -0.1}: portfolio -16.00%
 - Joint shock `flight_to_quality` {'SPY': -0.2, 'IEF': 0.05}: portfolio -10.00%
 - Gaussian 1-day 99%: baseline VaR 1.59% / ES 1.82%; stressed VaR 3.69% / ES 4.23%
-- GJR-GARCH Monte Carlo (100,000 paths, 10-day) from 2023-12-29: VaR99 3.87%, ES99 4.87% (1.76 s)
+- GJR-GARCH Monte Carlo (100,000 paths, 10-day) from 2023-12-29: VaR99 3.87%, ES99 4.87% (1.86 s)
 ## 6. Multiple testing disclosure
 
 | model | fits | configs |

@@ -9,7 +9,7 @@ in the spec's `trial_log`, and later written to ml.model_trial.
 from __future__ import annotations
 
 import itertools
-from typing import Callable
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd

@@ -10,8 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from riskplatform.validation.stats import paired_sharpe_bootstrap, sharpe
-from riskplatform.validation.stats import holm
+from riskplatform.validation.stats import holm, paired_sharpe_bootstrap, sharpe
 
 TD = 252
 BASELINES = ["buy_hold", "static_matched", "ewma_vol_target", "vix_target"]
