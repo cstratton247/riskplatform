@@ -321,3 +321,48 @@ def test_fixed_threshold_section_and_finding():
     assert "H1 result (ML beats HAR) holds under the primary label but not under the fixed 20% volatility label" in text
     rd.fixed = {"level": 0.20, "block": _block(h1_win=True)}
     assert "under the fixed 20%" not in " ".join(validation_report.findings(rd)["finding"])
+
+
+def _fixed_block_vix_wins():
+    block = _block(h1_win=True)
+    block["tests"] = pd.concat([block["tests"], pd.DataFrame([
+        _test_row("hist_gb", "vix_logit", -0.035, -0.061, -0.010, 0.020),
+        _test_row("logit_tuned", "vix_logit", -0.021, -0.047, 0.011, 0.144)])], ignore_index=True)
+    block["tests"].loc[block["tests"]["model"].eq("random_forest") & block["tests"]["vs"].eq("vix_logit"),
+                       ["pr_auc_diff", "ci_low", "ci_high", "p_boot_holm"]] = [-0.051, -0.095, -0.021, 0.006]
+    return block
+
+
+def test_benchmark_beating_ml_is_reported_when_significant_and_not_when_it_is_not():
+    from riskplatform.reporting.tables import _losses
+    block = _fixed_block_vix_wins()
+    assert sorted(_losses(block["tests"], "vix_logit")) == ["hist_gb", "random_forest"]      # logit_tuned: CI crosses zero
+    assert _losses(block["tests"], "har_logit") == [] and _losses(None, "vix_logit") == []
+    rd = _rd()
+    rd.fixed = {"level": 0.20, "block": block}
+    f = " ".join(validation_report.findings(rd)["finding"])
+    assert "Under the fixed 20% volatility label, the VIX-only model ranks elevated-volatility days significantly better than `hist_gb`, `random_forest`" in f
+    s = " ".join(validation_report.exec_summary(rd))
+    assert "Robustness, fixed 20% volatility label: H1 supported: logit_tuned, random_forest; H2 not supported" in s
+    assert "The VIX-only model ranks significantly better than `hist_gb`, `random_forest` (Holm-adjusted)" in s
+    rd.fixed = None
+    assert "Robustness, fixed" not in " ".join(validation_report.exec_summary(rd))
+
+
+def test_multiple_testing_count_includes_the_fixed_label_comparisons():
+    import re
+    rd = _rd()
+    rd.trials = pd.DataFrame({"fits": [44, 33], "configs": [4, 3]}, index=["random_forest", "logit_tuned"])
+    def n_tests(r):
+        f = " ".join(validation_report.findings(r)["finding"])
+        return int(re.search(r"and (\d+) formal comparisons", f).group(1))
+    base = n_tests(rd)
+    rd.fixed = {"level": 0.20, "block": _block()}
+    assert n_tests(rd) == base + len(_block()["tests"]) + len(_block()["garch_tests"])
+
+
+def test_static_report_text_matches_the_implemented_monitor_and_the_confirmed_revisions():
+    text = " ".join(validation_report.MONITORING)
+    assert "population-stability" not in text and "Kolmogorov-Smirnov" in text and "riskplatform monitor" in text
+    d08 = next(r for r in validation_report.ISSUES if r[0] == "D-08")
+    assert "not confirmed" not in d08[2] and "riskplatform revisions" in d08[2] and "no reload is allowed between freeze and holdout" in d08[4]

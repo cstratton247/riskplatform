@@ -11,6 +11,7 @@ from .data import ReportData
 from .model_dev import dq_summary, header
 from .tables import (
     ALPHA,
+    _losses,
     _wins,
     analysis_statements,
     bullets,
@@ -57,13 +58,13 @@ ISSUES = [
      "Failing tests checked against hand calculations", "Tests corrected; no production code changed"),
     ("D-07", "Model", "Own GJR-GARCH implementation (scipy) instead of a library.",
      "Independent check", "Parameter-recovery tests and a cross-check against the `arch` library"),
-    ("D-08", "Data vendor", "Across repeated data pulls, fold-mean PR-AUC moved in the third or fourth decimal for most models, and by roughly 0.004 for one tree-based model under the sparser 90th-percentile label (restated adjusted closes suspected, not confirmed; tree models amplify small input changes).",
-     "Repeated refresh", "Disclosed as a noise floor that is larger for tree models on sparse labels; data fingerprinted at freeze"),
+    ("D-08", "Data vendor", "Across repeated data pulls, fold-mean PR-AUC moved in the third or fourth decimal for most models, and by roughly 0.004 for one tree-based model under the sparser 90th-percentile label. `riskplatform revisions` confirmed that the vendor restates adjusted closes between pulls (16 of 21 tickers; largest relative change 2.5e-6; raw close never; measured on two pulls 2 h 45 min apart). That this restatement is the whole cause was not isolated by experiment; tree models amplify small input changes.",
+     "Repeated refresh, then a diff of the two latest stored pulls", "Disclosed as a noise floor that is larger for tree models on sparse labels. The revision check now covers adjusted close (tolerance 1e-4), `riskplatform revisions` diffs pulls, the data is fingerprinted at freeze, and no reload is allowed between freeze and holdout"),
 ]
 
 MONITORING = [
     "**Data quality:** every load runs the documented checks; any blocking failure stops the load and is visible in `ops.dq_check_result`.",
-    "**Input drift:** weekly population-stability index per feature versus the training window; investigate above 0.25.",
+    "**Input drift:** `riskplatform monitor` on every data refresh and at least weekly: a Kolmogorov-Smirnov distance per feature against the training period (flagged above the 95th percentile of the same statistic over random reference windows) plus a training-range check; review when at least 25% of features flag. Features the monitor cannot see shifting (listed as blind below) are covered by data-quality and staleness checks and manual review.",
     "**Prediction drift:** monitor the mean and spread of predicted probabilities against the training distribution.",
     "**Performance:** rolling 250-day Brier score and PR-AUC against the HAR and VIX benchmarks; investigate if the model falls behind a benchmark it previously beat.",
     "**Calibration:** reliability table refreshed quarterly; recalibrate or retrain if systematic over- or under-prediction persists.",
@@ -85,6 +86,21 @@ def _prevalence_range(rd) -> tuple[float, float] | None:
     return None if qb is None else (float(qb["prevalence"].min()), float(qb["prevalence"].max()))
 
 
+def _fixed_summary(rd: ReportData) -> str:
+    b = rd.fixed["block"]
+    parts = []
+    for hid, bench in (("H1", "har_logit"), ("H2", "vix_logit")):
+        w = _wins(b["tests"], bench)
+        parts.append(f"{hid} " + (f"supported: {', '.join(w)}" if w else "not supported"))
+    g = _wins(b.get("garch_tests"), "garch_logit")
+    parts.append("H4 " + (f"supported: {', '.join(g)}" if g else "not supported"))
+    s = f"Robustness, fixed {rd.fixed['level']:.0%} volatility label: " + "; ".join(parts) + "."
+    lost = _losses(b["tests"], "vix_logit")
+    if lost:
+        s += " The VIX-only model ranks significantly better than " + ", ".join(f"`{m}`" for m in lost) + " (Holm-adjusted)."
+    return s
+
+
 def exec_summary(rd: ReportData) -> list[str]:
     items = []
     qb = rd.q.get(rd.primary_q)
@@ -98,6 +114,8 @@ def exec_summary(rd: ReportData) -> list[str]:
                        rd.cfg["overlay"]["primary_model"])
         for h, row in sc.iterrows():
             items.append(f"{h}: {row.iloc[0]}" + (f" (robustness run: {row.iloc[1]})" if row.iloc[1] not in ("n/a", "not run") else ""))
+    if rd.fixed:
+        items.append(_fixed_summary(rd))
     if rd.overlay:
         p = rd.overlay["performance"]
         mp = f"model_{rd.cfg['overlay']['primary_model']}"
@@ -150,6 +168,17 @@ def findings(rd: ReportData) -> pd.DataFrame:
                 elif fx and not main:
                     add("Low", f"ML beats {what} under the fixed {rd.fixed['level']:.0%} volatility label but not under the primary label.",
                         "Report this as a definition-dependent result, not a general one.")
+        runs = [("primary label", qb["tests"])]
+        runs += [(f"quantile-{q:.2f} label", b["tests"]) for q, b in sorted(rd.q.items()) if q != rd.primary_q]
+        if rd.fixed:
+            runs.append((f"fixed {rd.fixed['level']:.0%} volatility label", rd.fixed["block"]["tests"]))
+        for desc, tests_df in runs:
+            for bench, what in (("vix_logit", "the VIX-only model"), ("har_logit", "the HAR-logit benchmark")):
+                lost = _losses(tests_df, bench)
+                if lost:
+                    add("Medium", f"Under the {desc}, {what} ranks elevated-volatility days significantly better than "
+                        + ", ".join(f"`{m}`" for m in lost) + " (PR-AUC, Holm-adjusted).",
+                        "Do not describe these models as improving on the benchmark's ranking; report the result as dependent on the label definition.")
         fm = qb["fold_mean"]
         others = fm.drop(index="prevalence")["ece"] if "prevalence" in fm.index else fm["ece"]
         if "prevalence" in fm.index and others.min() <= fm.loc["prevalence", "ece"] <= others.max():
@@ -192,6 +221,8 @@ def findings(rd: ReportData) -> pd.DataFrame:
                 "Report joint-shock scenarios alongside historical replays; do not rely on average betas for diversification claims.")
     if rd.trials is not None and not rd.trials.empty:
         tests = sum(len(b["tests"]) + len(b.get("garch_tests", [])) for b in rd.q.values()) + (len(rd.overlay["tests"]) if rd.overlay else 0)
+        if rd.fixed:
+            tests += len(rd.fixed["block"]["tests"]) + len(rd.fixed["block"].get("garch_tests", []))
         add("Low", f"{int(rd.trials['configs'].sum())} hyperparameter configurations ({int(rd.trials['fits'].sum())} inner-CV fits) and {tests} formal comparisons were run.",
             "Treat borderline p-values as suggestive; the holdout is the confirmatory test.")
     if rd.analysis:

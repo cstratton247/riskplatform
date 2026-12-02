@@ -1,6 +1,6 @@
 # Independent Validation Report
 
-*Generated 2026-12-02T21:32:49+00:00 UTC from the database and code at commit `0e4d7103b1`; freeze `3c28bc8ea8ad` (commit `1b204dda0b`). Every number below is produced by code from stored results.*
+*Generated 2026-12-02T22:00:46+00:00 UTC from the database and code at commit `8e1bafeed8`; freeze `3c28bc8ea8ad` (commit `1b204dda0b`). Every number below is produced by code from stored results.*
 
 ## 1. Executive summary
 - Primary label (quantile 0.80): best fold-averaged PR-AUC is `logit_full` (0.503); best log loss `random_forest` (0.436); best Brier `random_forest` (0.137).
@@ -8,6 +8,7 @@
 - H2: ML beats VIX-only (fold-mean PR-AUC): Not supported (robustness run: Not supported)
 - H4: ML beats GJR-GARCH (added after first results; own family): Supported: logit_tuned (robustness run: Not supported)
 - H3: model overlay beats EWMA overlay on net Sharpe: Not supported (Sharpe diff +0.089, 95% CI -0.063 to +0.249, Holm p 0.762)
+- Robustness, fixed 20% volatility label: H1 supported: logit_tuned, hist_gb, random_forest; H2 not supported; H4 supported: logit_tuned, hist_gb. The VIX-only model ranks significantly better than `hist_gb`, `random_forest` (Holm-adjusted).
 - Overlay (net of costs): `model_random_forest` net Sharpe 0.857 vs best baseline `vix_target` 0.799; max drawdown -17.1% vs -33.7% for buy-and-hold.
 - At 99% VaR, methods not rejected by the Kupiec test: `fhs_gjr_garch`.
 - Data quality: 4 of 218 checks in the latest load did not pass; none blocked the load.
@@ -80,7 +81,7 @@ Checks that did not pass (warnings are retained for review; errors block a load)
 | D-05 | Evaluation | GARCH rung (listed in the spec) was implemented after the first results were seen. | Process review | Reported as its own comparison family |
 | D-06 | Testing | Several of the developer's own test expectations were wrong while the code was right (Kupiec zero-exception case, Christoffersen threshold, single-day de-risk turnover, EWMA initialization). | Failing tests checked against hand calculations | Tests corrected; no production code changed |
 | D-07 | Model | Own GJR-GARCH implementation (scipy) instead of a library. | Independent check | Parameter-recovery tests and a cross-check against the `arch` library |
-| D-08 | Data vendor | Across repeated data pulls, fold-mean PR-AUC moved in the third or fourth decimal for most models, and by roughly 0.004 for one tree-based model under the sparser 90th-percentile label (restated adjusted closes suspected, not confirmed; tree models amplify small input changes). | Repeated refresh | Disclosed as a noise floor that is larger for tree models on sparse labels; data fingerprinted at freeze |
+| D-08 | Data vendor | Across repeated data pulls, fold-mean PR-AUC moved in the third or fourth decimal for most models, and by roughly 0.004 for one tree-based model under the sparser 90th-percentile label. `riskplatform revisions` confirmed that the vendor restates adjusted closes between pulls (16 of 21 tickers; largest relative change 2.5e-6; raw close never; measured on two pulls 2 h 45 min apart). That this restatement is the whole cause was not isolated by experiment; tree models amplify small input changes. | Repeated refresh, then a diff of the two latest stored pulls | Disclosed as a noise floor that is larger for tree models on sparse labels. The revision check now covers adjusted close (tolerance 1e-4), `riskplatform revisions` diffs pulls, the data is fingerprinted at freeze, and no reload is allowed between freeze and holdout |
 ## 5. Outcomes analysis
 ### Fold-averaged metrics, primary label (quantile 0.80)
 
@@ -423,7 +424,7 @@ Stress scenarios:
 - Joint shock `stock_bond_selloff` {'SPY': -0.2, 'IEF': -0.1}: portfolio -16.00%
 - Joint shock `flight_to_quality` {'SPY': -0.2, 'IEF': 0.05}: portfolio -10.00%
 - Gaussian 1-day 99%: baseline VaR 1.59% / ES 1.82%; stressed VaR 3.69% / ES 4.23%
-- GJR-GARCH Monte Carlo (100,000 paths, 10-day) from 2023-12-29: VaR99 3.87%, ES99 4.87% (1.86 s)
+- GJR-GARCH Monte Carlo (100,000 paths, 10-day) from 2023-12-29: VaR99 3.87%, ES99 4.87% (1.85 s)
 ## 6. Multiple testing disclosure
 
 | model | fits | configs |
@@ -440,18 +441,19 @@ Hyperparameter configurations were tuned only inside training windows. Formal co
 | F-01 | Medium | The share of elevated-volatility days ranges from 1.6% to 47.4% across test years because the label is relative to a trailing threshold; pooled metrics and calibration scores are therefore unstable. | Report fold-averaged metrics (done); consider threshold-relative features or a longer threshold window as future work, confirmed on untouched data. |
 | F-02 | Medium | No machine-learning model is significantly better than a one-feature VIX model at ranking elevated-volatility days. | Present the ML contribution as calibration and breadth, not ranking superiority; keep the VIX benchmark in all comparisons. |
 | F-03 | Medium | The H1 result (ML beats HAR) holds under the primary label but not under the quantile-0.90 robustness label. | Describe H1 as supported only under the primary definition. |
-| F-04 | Low | ECE of the no-skill model (0.130) lies within the range of the real models (0.121 to 0.164); ECE is not discriminating at this sample size. | Rely on Brier score and log loss for probability quality; keep reliability tables as diagnostics only. |
-| F-05 | Medium | The model-driven overlay's Sharpe advantage over every baseline is statistically indistinguishable from zero (Holm-adjusted). | Do not claim the model improves the decision; report the drawdown reduction and its sensitivity to execution lag and costs as descriptive findings. |
-| F-06 | Medium | At the base lag and cost, the EWMA baseline's best target-volatility setting (Sharpe 0.826) is within 0.05 of the model rule (0.857). | Present baseline comparisons across target volatilities, not at a single setting. |
-| F-07 | High | At 99% VaR these methods are rejected by the Kupiec test: `historical`, `normal_ewma`, `student_t_ewma`. | Do not use the rejected methods for 99% limits without a multiplier or recalibration. |
-| F-08 | Low | `fhs_gjr_garch` passes Kupiec at 99% but its exceptions cluster (independence p = 0.022). | Monitor exception clustering; consider a shorter re-estimation interval. |
-| F-09 | High | `normal_ewma` understates expected shortfall at 99%: on exception days realized loss averages +18.8% versus its predicted ES (bootstrap p = 0.001, Holm-adjusted across all methods and levels 0.005). | Do not use this method's ES for capital or limits without a scaling factor. |
-| F-10 | Medium | The portfolio's loss in a 20% equity shock ranges from -16.0% to -10.0% depending only on bond behavior, versus -11.1% under the beta-scaled scenario. | Report joint-shock scenarios alongside historical replays; do not rely on average betas for diversification claims. |
-| F-11 | Low | 11 hyperparameter configurations (121 inner-CV fits) and 24 formal comparisons were run. | Treat borderline p-values as suggestive; the holdout is the confirmatory test. |
-| F-12 | Medium | These models are overconfident (calibration slope interval entirely below 1): `hist_gb`, `logit_full`, `logit_tuned`. | Do not publish their probabilities as probabilities without recalibration fitted inside training windows; rank-based use is unaffected. |
-| F-13 | Medium | Within calm-market days no model shows demonstrated ranking skill (every ROC-AUC interval includes 0.5 or lies below it); pooled skill may largely come from separating calm from stressed periods. | Describe the signal as a regime-level risk indicator; do not claim day-to-day discrimination in calm markets. |
-| F-14 | Low | The drift monitor cannot reliably detect a shift in: `t10y2y_level`, `cpi_yoy`. | Cover these through data-quality and staleness checks and manual review; do not read their silence as stability. |
-| F-15 | Low | Price data come from an unofficial vendor with no redistribution rights. | Replace the Yahoo adapter with a licensed source before any public deployment. |
+| F-04 | Medium | Under the fixed 20% volatility label, the VIX-only model ranks elevated-volatility days significantly better than `hist_gb`, `random_forest` (PR-AUC, Holm-adjusted). | Do not describe these models as improving on the benchmark's ranking; report the result as dependent on the label definition. |
+| F-05 | Low | ECE of the no-skill model (0.130) lies within the range of the real models (0.121 to 0.164); ECE is not discriminating at this sample size. | Rely on Brier score and log loss for probability quality; keep reliability tables as diagnostics only. |
+| F-06 | Medium | The model-driven overlay's Sharpe advantage over every baseline is statistically indistinguishable from zero (Holm-adjusted). | Do not claim the model improves the decision; report the drawdown reduction and its sensitivity to execution lag and costs as descriptive findings. |
+| F-07 | Medium | At the base lag and cost, the EWMA baseline's best target-volatility setting (Sharpe 0.826) is within 0.05 of the model rule (0.857). | Present baseline comparisons across target volatilities, not at a single setting. |
+| F-08 | High | At 99% VaR these methods are rejected by the Kupiec test: `historical`, `normal_ewma`, `student_t_ewma`. | Do not use the rejected methods for 99% limits without a multiplier or recalibration. |
+| F-09 | Low | `fhs_gjr_garch` passes Kupiec at 99% but its exceptions cluster (independence p = 0.022). | Monitor exception clustering; consider a shorter re-estimation interval. |
+| F-10 | High | `normal_ewma` understates expected shortfall at 99%: on exception days realized loss averages +18.8% versus its predicted ES (bootstrap p = 0.001, Holm-adjusted across all methods and levels 0.005). | Do not use this method's ES for capital or limits without a scaling factor. |
+| F-11 | Medium | The portfolio's loss in a 20% equity shock ranges from -16.0% to -10.0% depending only on bond behavior, versus -11.1% under the beta-scaled scenario. | Report joint-shock scenarios alongside historical replays; do not rely on average betas for diversification claims. |
+| F-12 | Low | 11 hyperparameter configurations (121 inner-CV fits) and 33 formal comparisons were run. | Treat borderline p-values as suggestive; the holdout is the confirmatory test. |
+| F-13 | Medium | These models are overconfident (calibration slope interval entirely below 1): `hist_gb`, `logit_full`, `logit_tuned`. | Do not publish their probabilities as probabilities without recalibration fitted inside training windows; rank-based use is unaffected. |
+| F-14 | Medium | Within calm-market days no model shows demonstrated ranking skill (every ROC-AUC interval includes 0.5 or lies below it); pooled skill may largely come from separating calm from stressed periods. | Describe the signal as a regime-level risk indicator; do not claim day-to-day discrimination in calm markets. |
+| F-15 | Low | The drift monitor cannot reliably detect a shift in: `t10y2y_level`, `cpi_yoy`. | Cover these through data-quality and staleness checks and manual review; do not read their silence as stability. |
+| F-16 | Low | Price data come from an unofficial vendor with no redistribution rights. | Replace the Yahoo adapter with a licensed source before any public deployment. |
 ## 8. Limitations and ongoing monitoring
 
 **Limitations**
@@ -465,7 +467,7 @@ Hyperparameter configurations were tuned only inside training windows. Formal co
 **Monitoring plan**
 
 - **Data quality:** every load runs the documented checks; any blocking failure stops the load and is visible in `ops.dq_check_result`.
-- **Input drift:** weekly population-stability index per feature versus the training window; investigate above 0.25.
+- **Input drift:** `riskplatform monitor` on every data refresh and at least weekly: a Kolmogorov-Smirnov distance per feature against the training period (flagged above the 95th percentile of the same statistic over random reference windows) plus a training-range check; review when at least 25% of features flag. Features the monitor cannot see shifting (listed as blind below) are covered by data-quality and staleness checks and manual review.
 - **Prediction drift:** monitor the mean and spread of predicted probabilities against the training distribution.
 - **Performance:** rolling 250-day Brier score and PR-AUC against the HAR and VIX benchmarks; investigate if the model falls behind a benchmark it previously beat.
 - **Calibration:** reliability table refreshed quarterly; recalibrate or retrain if systematic over- or under-prediction persists.

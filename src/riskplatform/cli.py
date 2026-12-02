@@ -66,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     mg.add_argument("--dry-run", action="store_true", help="show what would run, change nothing")
     mg.add_argument("--baseline", action="store_true",
                     help="record existing files as applied WITHOUT running them (for a database built by hand)")
+    sub.add_parser("revisions", help="show how much vendor price history changed between the two most recent pulls")
     bn = sub.add_parser("bench", help="measure database read times, query plans and API latency/throughput")
     bn.add_argument("--n", type=int, default=200, help="calls per database read / sequential API requests")
     bn.add_argument("--requests", type=int, default=2000, help="requests per endpoint in the concurrent load test")
@@ -357,6 +358,41 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"{sig['as_of_date']}: P(elevated 5-day volatility) = {sig['probability']:.1%} "
               f"(base rate {sig['base_rate_last_250']:.1%}; model {sig['model']}, trained through {sig['trained_through']})")
+        return 0
+
+    if args.command == "revisions":
+        import pandas as pd
+        from sqlalchemy import text
+
+        from riskplatform.ingest.revisions import compare_pulls, summary_table
+
+        sql = ("select a.ticker, p.fetched_at, p.payload_hash, p.payload from raw.price_pull p join ref.asset a using (asset_id) "
+               "where p.pull_id in (select pull_id from (select pull_id, row_number() over (partition by asset_id "
+               "order by fetched_at desc, pull_id desc) rn from raw.price_pull) x where rn <= 2) order by a.ticker, p.fetched_at")
+        with engine.connect() as conn:
+            pulls = conn.execute(text(sql)).fetchall()
+        by_ticker: dict[str, list] = {}
+        for r in pulls:
+            by_ticker.setdefault(r[0], []).append(r)
+        rows = []
+        for t, two in by_ticker.items():
+            if len(two) < 2:
+                continue
+            old, new = two
+            rows.append({"ticker": t, "old_fetched": str(old[1])[:19], "new_fetched": str(new[1])[:19], "same_hash": old[2] == new[2],
+                         **compare_pulls(old[3], new[3], cfg["dq"]["revision_tolerance"])})
+        if not rows:
+            print("Need at least two pulls per ticker; run load-prices again later.")
+            return 0
+        pd.set_option("display.width", 200)
+        tbl = summary_table(rows)
+        print(tbl.drop(columns=["old_pull"]).to_string(index=False, float_format=lambda x: f"{x:.2e}"))
+        n_adj = int((tbl["adj_changed"] > 0).sum())
+        material = cfg["dq"]["adj_revision_tolerance"]
+        print(f"\n{n_adj} of {len(tbl)} tickers have restated adjusted history between the two most recent pulls "
+              f"(tolerance {cfg['dq']['revision_tolerance']:.0e}); {int((tbl['close_changed'] > 0).sum())} have restated raw close.")
+        print(f"Largest adjusted-close change: {tbl['adj_max_rel'].max():.2e} relative; "
+              f"{int((tbl['adj_max_rel'] > material).sum())} tickers exceed the material-restatement threshold ({material:.0e}).")
         return 0
 
     if args.command == "bench":

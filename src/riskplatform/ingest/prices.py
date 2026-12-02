@@ -79,24 +79,23 @@ def _store_dq(conn, run_id: int, results: list[DQResult]) -> None:
     )
 
 
-def _revision_check(conn, asset_id: int, ticker: str, new: pd.DataFrame, tol: float) -> DQResult:
+def _revision_check(conn, asset_id: int, ticker: str, new: pd.DataFrame, tol: float, adj_tol: float) -> list[DQResult]:
+    """Compare the incoming pull with what is stored, for raw close and for adjusted close (the column returns use)."""
+    from .revisions import revision_diff
+
     old = pd.read_sql(
-        text("select trade_date, close from mkt.price_daily where asset_id = :a"),
+        text("select trade_date, close, adj_close from mkt.price_daily where asset_id = :a"),
         conn,
         params={"a": asset_id},
     )
     if old.empty:
-        return DQResult("vendor_revision_close", "warn", True, ticker, {"compared": 0})
+        return [DQResult(f"vendor_revision_{c}", "warn", True, ticker, {"compared": 0}) for c in ("close", "adj_close")]
     old["trade_date"] = pd.to_datetime(old["trade_date"])
-    old["close"] = old["close"].astype(float)
-    merged = old.merge(new[["trade_date", "close"]], on="trade_date", suffixes=("_old", "_new"))
-    rel = (merged["close_new"] - merged["close_old"]).abs() / merged["close_old"]
-    changed = merged[rel > tol]
-    return DQResult(
-        "vendor_revision_close", "warn", changed.empty, ticker,
-        {"compared": len(merged), "changed": len(changed),
-         "sample": changed["trade_date"].dt.strftime("%Y-%m-%d").head(10).tolist()},
-    )
+    out = []
+    for col in ("close", "adj_close"):
+        d = revision_diff(old, new, col, tol if col == "close" else adj_tol)
+        out.append(DQResult(f"vendor_revision_{col}", "warn", d["changed"] == 0, ticker, d))
+    return out
 
 
 def load_prices(
@@ -181,8 +180,8 @@ def load_prices(
             ).scalar_one()
 
             if not df.empty:
-                results.append(
-                    _revision_check(conn, asset_id, ticker, df, dq_cfg["revision_tolerance"])
+                results.extend(
+                    _revision_check(conn, asset_id, ticker, df, dq_cfg["revision_tolerance"], dq_cfg["adj_revision_tolerance"])
                 )
             _store_dq(conn, run_id, results)
 

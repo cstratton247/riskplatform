@@ -66,6 +66,15 @@ def _wins(tests: pd.DataFrame | None, benchmark: str) -> list[str]:
     return list(ok["model"])
 
 
+def _losses(tests: pd.DataFrame | None, benchmark: str) -> list[str]:
+    """Models the benchmark beats on PR-AUC: negative difference, interval entirely below zero, significant after Holm."""
+    if tests is None or tests.empty:
+        return []
+    t = tests[tests["vs"] == benchmark]
+    bad = t[(t["pr_auc_diff"] < 0) & (t["ci_high"] < 0) & (t["p_boot_holm"] < ALPHA)]
+    return sorted(bad["model"])
+
+
 def scorecard(tests: dict, garch: dict, overlay_tests: pd.DataFrame | None, primary_q: float,
               sensitivity_q: float | None, primary_model: str = "random_forest") -> pd.DataFrame:
     """Pre-declared hypotheses H1-H4 evaluated by rule. `tests`/`garch` map quantile -> DataFrame."""

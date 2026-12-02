@@ -44,6 +44,10 @@ dq:
   max_missing_fraction: 0.005       # missing trading days above this blocks the load
   max_non_trading_fraction: 0.001   # off-calendar rows up to this share are dropped and flagged; more blocks
   revision_tolerance: 1.0e-6        # relative change in stored close that counts as a vendor revision
+  # Adjusted close is restated by the vendor at rounding level on most pulls (measured 2026-12-02: 16 of 21 tickers,
+  # largest relative change 2.5e-6, raw close never). A real dividend restatement is of order 1e-3, so this threshold
+  # flags material restatements and ignores rounding noise. `riskplatform revisions` shows every change regardless.
+  adj_revision_tolerance: 1.0e-4
 
 stats:
   bootstrap_draws: 1000
