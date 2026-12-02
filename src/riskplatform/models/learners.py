@@ -67,6 +67,7 @@ def tuned_model(
             spec.trial_log.append({"params": params, "metric": "log_loss", "score": score})
         best = min(scored, key=lambda t: t[0])[1]
         final = make_estimator(best).fit(X(train), train["y"].astype(int).to_numpy())
+        spec.last_fit = {"estimator": final, "X": X, "features": list(features), "params": best}
         return final.predict_proba(X(test))[:, 1]
 
     spec = ModelSpec(

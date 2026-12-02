@@ -35,6 +35,12 @@ def main(argv: list[str] | None = None) -> int:
     wf.add_argument("--quantile", type=float, help="override target.threshold_quantile (e.g. 0.90)")
     wf.add_argument("--ladder-only", action="store_true", help="skip tuned models (fast)")
 
+    an = sub.add_parser("analyze", help="RQ3: feature importance, calibration and regime breakdown (out-of-sample)")
+    an.add_argument("--no-db", action="store_true", help="print results without storing them for the API")
+
+    mo = sub.add_parser("monitor", help="input-drift check (PSI) of the latest data against the training window")
+    mo.add_argument("--no-db", action="store_true", help="print results without storing them for the API")
+
     cp = sub.add_parser("compare", help="significance tests and fold-averaged summary from stored predictions")
     cp.add_argument("--quantile", type=float, help="override target.threshold_quantile (e.g. 0.90)")
 
@@ -43,10 +49,29 @@ def main(argv: list[str] | None = None) -> int:
     fz.add_argument("--verify", action="store_true", help="only check an existing freeze; write nothing")
     ho = sub.add_parser("holdout", help="evaluate the final holdout ONCE, if the freeze is intact")
     ho.add_argument("--check", action="store_true", help="verify the freeze without touching the holdout")
+    rp = sub.add_parser("report", help="generate the model development and validation documents from the database")
+    rp.add_argument("--skip-sensitivity", action="store_true", help="skip the 90th-percentile robustness run (faster)")
+    rp.add_argument("--publish", action="store_true", help="also store the results in serve.result for the API")
+    sc = sub.add_parser("score", help="train the champion on all labeled data and publish the latest signal")
+    sc.add_argument("--force", action="store_true", help="score even though the holdout has not been evaluated")
+    sv = sub.add_parser("serve", help="run the read-only API (needs: pip install -e '.[api]')")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8000)
+    pl = sub.add_parser("pipeline", help="run the full data -> features -> models -> published results chain")
+    pl.add_argument("--quick", action="store_true", help="skip the 90th-percentile robustness run (much faster)")
+    mg = sub.add_parser("migrate", help="apply pending SQL migrations (recorded in ops.schema_migration)")
+    mg.add_argument("--dry-run", action="store_true", help="show what would run, change nothing")
+    mg.add_argument("--baseline", action="store_true",
+                    help="record existing files as applied WITHOUT running them (for a database built by hand)")
+    sub.add_parser("doctor", help="show where database settings come from and test the connection")
     sub.add_parser("risk", help="VaR/ES methods, backtests (Kupiec, Christoffersen, Basel) and stress tests")
     sub.add_parser("overlay", help="decision-level backtest: model-driven exposure vs baselines, net of costs")
 
     args = parser.parse_args(argv)
+    if args.command == "doctor":
+        from riskplatform.db import diagnose
+
+        return diagnose()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     cfg = load_config()
     if getattr(args, "quantile", None):
@@ -149,6 +174,82 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Saved {n} predictions, metrics and trials. Next: riskplatform compare")
         return 0
 
+    if args.command == "analyze":
+        import pandas as pd
+
+        from riskplatform.analysis.run import compute_analysis
+        from riskplatform.features.store import finish_run, start_run
+        from riskplatform.models.learners import full_ladder
+        from riskplatform.reporting.publish import store_result
+        from riskplatform.validation.store import load_modeling_frame, load_predictions
+        from riskplatform.validation.walkforward import make_folds
+
+        v = cfg["validation"]
+        frame = load_modeling_frame(engine, cfg)
+        preds = load_predictions(engine, cfg)
+        from riskplatform.ingest.prices import _git_sha
+
+        sha = _git_sha()
+        run_id = None if args.no_db else start_run(engine, "analysis_rq3")
+        try:
+            payload = compute_analysis(frame, preds, cfg, full_ladder(None), make_folds(*v["test_years"]), sha)
+            if not args.no_db:
+                store_result(engine, "analysis_rq3", payload, sha, run_id)
+        except Exception as exc:
+            if run_id:
+                finish_run(engine, run_id, 0, error=f"{type(exc).__name__}: {exc}")
+            raise
+        if run_id:
+            finish_run(engine, run_id, len(payload["feature_importance"]))
+        pd.set_option("display.width", 200)
+        gi = pd.DataFrame(payload["group_importance"])
+        print("\nGroup permutation importance (rise in OOS log loss when the group is shuffled; fold means):")
+        print(gi.drop(columns="index", errors="ignore").round(4).to_string(index=False))
+        fi = pd.DataFrame(payload["feature_importance"])
+        print("\nTop 5 single features per model (same units; correlated features share credit):")
+        print(fi.drop(columns="index", errors="ignore").groupby("model", sort=False).head(5).round(4).to_string(index=False))
+        print("\nCalibration (slope 1 / intercept 0 is perfect; slope < 1 = overconfident):")
+        print(pd.DataFrame(payload["calibration"]).drop(columns="index", errors="ignore").round(3).to_string(index=False))
+        print("\nPerformance by VIX regime:")
+        print(pd.DataFrame(payload["regime_performance"]).drop(columns="index", errors="ignore").round(3).to_string(index=False))
+        print("\nStored as serve.result['analysis_rq3']." if not args.no_db else "\n(not stored: --no-db)")
+        return 0
+
+    if args.command == "monitor":
+        import pandas as pd
+
+        from riskplatform.features.compute import BASE_FEATURES
+        from riskplatform.monitoring.drift import monitor_summary
+        from riskplatform.reporting.publish import store_result, to_jsonable
+        from riskplatform.validation.store import load_modeling_frame
+        from riskplatform.validation.walkforward import make_folds
+
+        from riskplatform.ingest.prices import _git_sha
+
+        frame = load_modeling_frame(engine, cfg)
+        res = monitor_summary(frame, cfg, make_folds(*cfg["validation"]["test_years"]), list(BASE_FEATURES))
+        pd.set_option("display.width", 200)
+        meta = res["meta"]
+        print(f"\nReference: {meta['reference_start']:%Y-%m-%d} to {meta['reference_end']:%Y-%m-%d}   "
+              f"Latest window: {meta['window_start']:%Y-%m-%d} to {meta['window_end']:%Y-%m-%d} ({meta['window_days']} days)")
+        print(f"STATUS: {res['status']}  ({res['share_flagged']:.0%} of {len(res['latest'])} features flagged; "
+              f"review at >= {meta['alert_share']:.0%})")
+        print(f"Monitor lacks power to detect a {meta['probe_sd']:g}-sd shift (up or down, power < {meta['probe_power']:.0%}) for "
+              f"{res['share_blind']:.0%} of features: {', '.join(res['blind_features']) or 'none'}")
+        if res["data_stale"]:
+            print(f"WARNING: latest data is {res['data_age_bdays']} business days old (limit {res['max_data_age_bdays']}); "
+                  "run `riskplatform load-prices` and `riskplatform load-macro`, then `build-features`, before relying on this.")
+        lt = res["latest"].sort_values("ks", ascending=False)
+        print("\nLatest window, most-shifted features (shifted = KS above the 95th percentile of same-length reference windows):")
+        print(lt[["feature", "ks", "ks_null_p95", "shifted", "share_outside_range", "psi", "mean_shift_sd", "power_up", "power_down", "detects_shift"]]
+              .head(10).round(3).to_string(index=False))
+        print("\nHow often the monitor fires on development years (each test year vs its own training window):")
+        print(res["fold_history"].drop(columns="top_features").round(2).to_string(index=False))
+        if not args.no_db:
+            store_result(engine, "drift_latest", to_jsonable(res), _git_sha())
+            print("\nStored as serve.result['drift_latest'].")
+        return 0
+
     if args.command == "compare":
         import pandas as pd
 
@@ -221,6 +322,84 @@ def main(argv: list[str] | None = None) -> int:
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True, default=str), encoding="utf-8")
         print(f"Freeze written: {manifest_path}\nfreeze_id {manifest['freeze_id']}")
         print("Next: git add freeze/ && git commit -m 'Freeze design' && git tag freeze-v1")
+        return 0
+
+    if args.command == "score":
+        from pathlib import Path
+
+        import riskplatform
+        from riskplatform.serving.score import run_score
+
+        repo = Path(riskplatform.__file__).resolve().parents[2]
+        try:
+            sig = run_score(engine, cfg, repo, force=args.force)
+        except RuntimeError as exc:
+            print(exc)
+            return 1
+        print(f"{sig['as_of_date']}: P(elevated 5-day volatility) = {sig['probability']:.1%} "
+              f"(base rate {sig['base_rate_last_250']:.1%}; model {sig['model']}, trained through {sig['trained_through']})")
+        return 0
+
+    if args.command == "serve":
+        import uvicorn
+
+        uvicorn.run("riskplatform.api.main:app", host=args.host, port=args.port)
+        return 0
+
+    if args.command == "pipeline":
+        steps = [["init-calendar"], ["load-prices"], ["load-macro"], ["build-labels"], ["build-features"],
+                 ["walk-forward"], ["analyze"], ["monitor"]]
+        if args.quick:
+            steps.append(["report", "--publish", "--skip-sensitivity"])
+        else:
+            steps += [["build-labels", "--quantile", "0.90"], ["walk-forward", "--quantile", "0.90"],
+                      ["report", "--publish"]]
+        for step in steps:
+            print(f"\n=== riskplatform {' '.join(step)} ===")
+            rc = main(step)
+            if rc:
+                return rc
+        return 0
+
+    if args.command == "migrate":
+        from pathlib import Path
+
+        import riskplatform
+        from riskplatform.migrate import migrate
+
+        res = migrate(engine, Path(riskplatform.__file__).resolve().parents[2] / "migrations",
+                      baseline=args.baseline, dry_run=args.dry_run)
+        for p in res["problems"]:
+            print(f"PROBLEM: {p}")
+        if res["problems"]:
+            return 1
+        if args.dry_run:
+            print("Would apply:", ", ".join(res["pending"]) or "nothing (up to date)")
+        else:
+            print("Applied:", ", ".join(res["applied"]) or "nothing (up to date)")
+            if res["baselined"]:
+                print("Baselined (recorded, not run):", ", ".join(res["baselined"]))
+        return 0
+
+    if args.command == "report":
+        from pathlib import Path
+
+        import riskplatform
+        from riskplatform.reporting import gather, model_dev, validation_report
+
+        repo = Path(riskplatform.__file__).resolve().parents[2]
+        rd = gather.gather(engine, cfg, repo, skip_sensitivity=args.skip_sensitivity)
+        out = repo / "docs" / "generated"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "model_development.md").write_text(model_dev.render(rd), encoding="utf-8")
+        (out / "validation_report.md").write_text(validation_report.render(rd), encoding="utf-8")
+        print(f"Wrote {out / 'model_development.md'}\nWrote {out / 'validation_report.md'}")
+        if args.publish:
+            from riskplatform.reporting.publish import publish_results
+
+            print("Published to serve.result:", ", ".join(publish_results(engine, rd)))
+        if rd.sensitivity_q is None:
+            print("Note: no robustness-quantile predictions found; run the quantile 0.90 pipeline to include them.")
         return 0
 
     if args.command == "risk":

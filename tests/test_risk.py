@@ -143,3 +143,53 @@ def test_betas_replay_and_portfolio_metrics():
     cash = pd.Series(0.0001, index=a.index)
     m = portfolio_metrics(a, w, a["SPY"], cash)
     assert 0.3 < m["beta_to_market"] < 0.7 and m["hist_es_99"] >= m["hist_var_99"] > 0
+
+
+def test_es_exceedance_test_accepts_a_right_es_and_rejects_an_understated_one():
+    rng = np.random.default_rng(4)
+    n = 6000
+    idx = pd.bdate_range("2005-01-03", periods=n)
+    sigma = pd.Series(0.01 * np.exp(0.3 * rng.normal(size=n)), index=idx)
+    r = sigma * pd.Series(rng.standard_normal(n), index=idx)
+    z99, es_mult = 2.3263, 2.6652                              # N(0,1): VaR99 and ES99 multiples
+    var, es_true = sigma * z99, sigma * es_mult
+    exc = bt.exceptions(r, var)
+    good = bt.es_exceedance_test(r, es_true, exc)
+    assert good["n"] >= 30 and abs(good["mean_u"]) < 0.08 and good["p_two"] > 0.05
+    bad = bt.es_exceedance_test(r, es_true * 0.8, exc)         # ES understated by 20%
+    assert bad["mean_u"] > 0.15 and bad["p_two"] < 0.01 and bad["p_low"] < 0.01
+    over = bt.es_exceedance_test(r, es_true * 1.3, exc)        # ES overstated: mean_u negative, 'too low' not supported
+    assert over["mean_u"] < -0.1 and over["p_low"] > 0.9
+
+
+def test_es_exceedance_test_handles_too_few_exceptions_and_is_reproducible():
+    r = pd.Series([-0.05, 0.01, 0.0, 0.02, -0.01, 0.0])
+    es = pd.Series([0.04] * 6)
+    few = bt.es_exceedance_test(r, es, bt.exceptions(r, pd.Series([0.03] * 6)))
+    assert few["n"] == 1 and np.isnan(few["p_two"])
+    rng = np.random.default_rng(1)
+    r2 = pd.Series(rng.normal(0, 0.01, 3000))
+    es2 = pd.Series(0.026, index=r2.index)
+    exc2 = bt.exceptions(r2, pd.Series(0.0233, index=r2.index))
+    assert bt.es_exceedance_test(r2, es2, exc2) == bt.es_exceedance_test(r2, es2, exc2)
+
+
+def test_backtest_table_reports_the_es_test_columns():
+    rng = np.random.default_rng(2)
+    idx = pd.bdate_range("2010-01-01", periods=2000)
+    r = pd.Series(rng.normal(0, 0.01, 2000), index=idx)
+    est = pd.DataFrame({"var": 0.0233, "es": 0.0267}, index=idx)
+    t = bt.backtest_table(r, {("m", 0.99): est}, idx[0], idx[-1])
+    assert {"es_mean_dev", "es_test_p"} <= set(t.columns) and 0 <= t["es_test_p"].iloc[0] <= 1
+
+
+def test_es_p_values_are_holm_adjusted_across_the_whole_table():
+    rng = np.random.default_rng(6)
+    idx = pd.bdate_range("2008-01-01", periods=3000)
+    r = pd.Series(rng.normal(0, 0.01, 3000), index=idx)
+    est = {}
+    for k, (v, e) in enumerate([(0.0233, 0.0267), (0.0233, 0.0200), (0.0165, 0.0200)]):
+        est[(f"m{k}", 0.99 if k < 2 else 0.95)] = pd.DataFrame({"var": v, "es": e}, index=idx)
+    t = bt.backtest_table(r, est, idx[0], idx[-1])
+    assert (t["es_test_p_holm"] >= t["es_test_p"] - 1e-12).all() and (t["es_test_p_holm"] <= 1).all()
+    assert t.loc[t["es_test_p"].idxmin(), "es_test_p_holm"] <= t["es_test_p"].min() * len(t) + 1e-12

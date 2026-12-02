@@ -1,3 +1,15 @@
+# One command brings up the database, the read-only API, and the dashboard:
+#   docker compose up -d --build
+# Populate it (needs internet and FRED_API_KEY in .env), then refresh the dashboard:
+#   docker compose run --rm cli pipeline
+# freeze / holdout need git history, so run those on the host, not in a container.
+
+x-app: &app
+  image: riskplatform:latest
+  build: .
+  environment: &app-env
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+
 services:
   db:
     image: postgres:16
@@ -10,13 +22,56 @@ services:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Files run in filename order, once, on first initialization of an empty volume.
+      # Run in filename order, once, when the volume is first created.
       - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
+
+  api:
+    <<: *app
+    command: ["riskplatform", "serve", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  dashboard:
+    <<: *app
+    command: ["streamlit", "run", "app/dashboard.py", "--server.port=8501", "--server.address=0.0.0.0",
+              "--browser.gatherUsageStats=false"]
+    environment:
+      <<: *app-env
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  cli:
+    <<: *app
+    profiles: ["tools"]
+    entrypoint: ["riskplatform"]
+    environment:
+      <<: *app-env
+      FRED_API_KEY: ${FRED_API_KEY}
+    volumes:
+      - ./docs:/app/docs
+      - ./artifacts:/app/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:

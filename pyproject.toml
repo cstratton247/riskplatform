@@ -27,9 +27,9 @@ dependencies = [
 riskplatform = "riskplatform.cli:main"
 
 [project.optional-dependencies]
-api = ["fastapi", "uvicorn[standard]"]
-app = ["streamlit", "plotly"]
-dev = ["pytest", "pytest-benchmark", "ruff"]
+api = ["fastapi", "uvicorn"]
+app = ["streamlit"]
+dev = ["pytest", "pytest-benchmark", "ruff", "httpx"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

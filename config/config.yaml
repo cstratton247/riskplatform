@@ -72,3 +72,23 @@ risk:
       flight_to_quality: {SPY: -0.20, IEF: 0.05}
     vol_multiplier: 2.0
     correlation_blend: 0.5
+
+analysis:                           # RQ3: what drives the forecasts, and do they hold in every regime
+  importance_models: ["logit_full", "logit_tuned", "hist_gb", "random_forest"]
+  permutation_repeats: 20
+  seed: 2024
+  regimes: {calm_max: 15.0, stressed_min: 25.0}   # VIX levels; used only to GROUP days, never as a model input
+  calibration_bootstrap_draws: 300
+  reliability_bins: 10
+
+monitoring:                         # input-drift check (PSI) against the training window
+  bins: 10
+  window_days: 126                  # about six months of trading days
+  null_draws: 500                   # random reference windows used to set each feature's threshold
+  alert_share: 0.25                 # status = review when this share of features is flagged
+  range_share: 0.05                 # a feature is flagged when this share of window days is outside the training range
+  probe_sd: 2.0                     # power test: shift typical historical windows by +/- this many reference sds
+  probe_power: 0.8                  # a feature is 'blind' when detection of that shift falls below this share
+  max_data_age_bdays: 5             # latest window older than this many business days is reported as stale
+  seed: 7
+
