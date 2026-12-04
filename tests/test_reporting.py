@@ -450,3 +450,12 @@ def test_recomputed_tables_are_checked_against_the_frozen_record():
     assert holdout_view.verify_against_record(md, cls, ov, risk) == []
     assert holdout_view.verify_against_record(md.replace("0.5", "0.6", 1), cls, ov, risk)
     assert holdout_view.holdout_dates("*Holdout: 2024-01-02 to 2026-10-09; evaluated exactly once.*") == ("2024-01-02", "2026-10-09")
+
+
+def test_holdout_length_in_the_limitations_comes_from_the_recorded_dates():
+    rd = _rd(holdout="# Final holdout results\n\n*Holdout: 2024-01-02 to 2026-11-23; evaluated exactly once.*\n")
+    line = next(x for x in validation_report.limits(rd) if "holdout is short" in x)
+    assert "(2024-01-02 to 2026-11-23, 2.9 years)" in line and "{span}" not in line
+    rd2 = _rd(holdout=None)
+    assert "{span}" not in "".join(validation_report.limits(rd2))
+    assert "two years" not in validation_report.render(rd)

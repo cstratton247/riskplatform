@@ -1,6 +1,6 @@
 # Model Development Document
 
-*Generated 2026-12-04T14:14:55+00:00 UTC from the database and code at commit `aee202587e`; freeze `d420fbb17013` (commit `6c88fbe8e6`). Every number below is produced by code from stored results.*
+*Generated 2026-12-04T14:39:27+00:00 UTC from the database and code at commit `4b05fcd9dc`; freeze `d420fbb17013` (commit `6c88fbe8e6`). Every number below is produced by code from stored results.*
 
 ## 1. Purpose and intended use
 - **Core question:** can public market and economic data forecast periods of elevated S&P 500 volatility, and does that forecast improve a risk-management decision beyond established benchmarks?

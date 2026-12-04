@@ -1,6 +1,6 @@
 # Independent Validation Report
 
-*Generated 2026-12-04T14:14:55+00:00 UTC from the database and code at commit `aee202587e`; freeze `d420fbb17013` (commit `6c88fbe8e6`). Every number below is produced by code from stored results.*
+*Generated 2026-12-04T14:39:27+00:00 UTC from the database and code at commit `4b05fcd9dc`; freeze `d420fbb17013` (commit `6c88fbe8e6`). Every number below is produced by code from stored results.*
 
 ## 1. Executive summary
 - Primary label (quantile 0.80): best fold-averaged PR-AUC is `logit_full` (0.503); best log loss `random_forest` (0.436); best Brier `random_forest` (0.137).
@@ -426,7 +426,7 @@ Stress scenarios:
 - Joint shock `stock_bond_selloff` {'SPY': -0.2, 'IEF': -0.1}: portfolio -16.00%
 - Joint shock `flight_to_quality` {'SPY': -0.2, 'IEF': 0.05}: portfolio -10.00%
 - Gaussian 1-day 99%: baseline VaR 1.59% / ES 1.82%; stressed VaR 3.69% / ES 4.23%
-- GJR-GARCH Monte Carlo (100,000 paths, 10-day) from 2023-12-29: VaR99 3.87%, ES99 4.87% (1.78 s)
+- GJR-GARCH Monte Carlo (100,000 paths, 10-day) from 2023-12-29: VaR99 3.87%, ES99 4.87% (1.88 s)
 ## 6. Multiple testing disclosure
 
 | model | fits | configs |
@@ -468,7 +468,7 @@ Hyperparameter configurations were tuned only inside training windows. Formal co
 - Independence is simulated: the developer wrote the models and this report. A production validation would use a separate team.
 - Results rest on one index and about eleven test years; wide confidence intervals are the honest uncertainty.
 - Several tests were run (see Section 6); borderline p-values should be read as suggestive.
-- The 2024+ holdout is short (about two years), so its intervals are wide and its tests have limited power; the per-fold counts of elevated days and the expected number of VaR exceptions are in Section 9.
+- The 2024+ holdout is short (2024-01-02 to 2026-11-23, 2.9 years), so its intervals are wide and its tests have limited power; the per-fold counts of elevated days and the expected number of VaR exceptions are in Section 9.
 - Yahoo Finance is an unofficial source with no redistribution rights; the adapter interface exists so a licensed source can replace it.
 
 **Monitoring plan**

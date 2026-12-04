@@ -77,9 +77,19 @@ LIMITS = [
     "Independence is simulated: the developer wrote the models and this report. A production validation would use a separate team.",
     "Results rest on one index and about eleven test years; wide confidence intervals are the honest uncertainty.",
     "Several tests were run (see Section 6); borderline p-values should be read as suggestive.",
-    "The 2024+ holdout is short (about two years), so its intervals are wide and its tests have limited power; the per-fold counts of elevated days and the expected number of VaR exceptions are in Section 9.",
+    "The 2024+ holdout is short{span}, so its intervals are wide and its tests have limited power; the per-fold counts of elevated days and the expected number of VaR exceptions are in Section 9.",
     "Yahoo Finance is an unofficial source with no redistribution rights; the adapter interface exists so a licensed source can replace it.",
 ]
+
+
+def limits(rd: ReportData) -> list[str]:
+    """LIMITS with the holdout's length filled in from the frozen record's own dates."""
+    d = holdout_view.holdout_dates(rd.holdout_md) if rd.holdout_md else None
+    span = ""
+    if d:
+        years = (pd.Timestamp(d[1]) - pd.Timestamp(d[0])).days / 365.25
+        span = f" ({d[0]} to {d[1]}, {years:.1f} years)"
+    return [x.replace("{span}", span) for x in LIMITS]
 
 
 def _prevalence_range(rd) -> tuple[float, float] | None:
@@ -373,7 +383,7 @@ The validation followed an outcomes-first approach: (1) review conceptual soundn
              + "\nHyperparameter configurations were tuned only inside training windows. Formal comparisons were Holm-adjusted within pre-declared families; "
                "the GARCH family and the quantile robustness run were added after first results were seen and are labeled as such.\n")
     L.append("## 7. Findings and recommendations\n\n" + md_table(findings(rd), index=False))
-    L.append("## 8. Limitations and ongoing monitoring\n\n**Limitations**\n\n" + bullets(LIMITS) + "\n**Monitoring plan**\n\n" + bullets(MONITORING)
+    L.append("## 8. Limitations and ongoing monitoring\n\n**Limitations**\n\n" + bullets(limits(rd)) + "\n**Monitoring plan**\n\n" + bullets(MONITORING)
              + (_drift_section(rd.drift) if rd.drift else "\n**Input-drift monitoring**\n\n_Not generated: run `riskplatform monitor`, then regenerate this report._\n"))
     L.append("## 9. Final holdout results\n\n" + (_holdout_section(rd) if rd.holdout_md else
              "_The holdout has not been evaluated. After `riskplatform holdout` runs once, regenerate this report to include its results._\n"))
