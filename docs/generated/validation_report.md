@@ -1,6 +1,6 @@
 # Independent Validation Report
 
-*Generated 2026-12-02T22:23:26+00:00 UTC from the database and code at commit `476a259ef5`; freeze `d420fbb17013` (commit `6c88fbe8e6`). Every number below is produced by code from stored results.*
+*Generated 2026-12-04T14:14:55+00:00 UTC from the database and code at commit `aee202587e`; freeze `d420fbb17013` (commit `6c88fbe8e6`). Every number below is produced by code from stored results.*
 
 ## 1. Executive summary
 - Primary label (quantile 0.80): best fold-averaged PR-AUC is `logit_full` (0.503); best log loss `random_forest` (0.436); best Brier `random_forest` (0.137).
@@ -13,6 +13,8 @@
 - At 99% VaR, methods not rejected by the Kupiec test: `fhs_gjr_garch`.
 - Data quality: 4 of 218 checks in the latest load did not pass; none blocked the load.
 - Final holdout: evaluated once; results in Section 9.
+- Final holdout (2024-01-02 to 2026-11-23, evaluated once): H1 supported: random_forest; H2 not supported; H4 not supported; H3 not supported (Sharpe diff +0.175, 95% CI -0.043 to +0.415, Holm p 0.450).
+- Development verdicts repeated on the holdout for H1, H2, H3; not repeated for H4.
 ## 2. Scope, independence and approach
 
 - Independence is simulated: the developer wrote the models and this report. A production validation would use a separate team.
@@ -424,7 +426,7 @@ Stress scenarios:
 - Joint shock `stock_bond_selloff` {'SPY': -0.2, 'IEF': -0.1}: portfolio -16.00%
 - Joint shock `flight_to_quality` {'SPY': -0.2, 'IEF': 0.05}: portfolio -10.00%
 - Gaussian 1-day 99%: baseline VaR 1.59% / ES 1.82%; stressed VaR 3.69% / ES 4.23%
-- GJR-GARCH Monte Carlo (100,000 paths, 10-day) from 2023-12-29: VaR99 3.87%, ES99 4.87% (1.98 s)
+- GJR-GARCH Monte Carlo (100,000 paths, 10-day) from 2023-12-29: VaR99 3.87%, ES99 4.87% (1.78 s)
 ## 6. Multiple testing disclosure
 
 | model | fits | configs |
@@ -453,7 +455,12 @@ Hyperparameter configurations were tuned only inside training windows. Formal co
 | F-13 | Medium | These models are overconfident (calibration slope interval entirely below 1): `hist_gb`, `logit_full`, `logit_tuned`. | Do not publish their probabilities as probabilities without recalibration fitted inside training windows; rank-based use is unaffected. |
 | F-14 | Medium | Within calm-market days no model shows demonstrated ranking skill (every ROC-AUC interval includes 0.5 or lies below it); pooled skill may largely come from separating calm from stressed periods. | Describe the signal as a regime-level risk indicator; do not claim day-to-day discrimination in calm markets. |
 | F-15 | Low | The drift monitor cannot reliably detect a shift in: `t10y2y_level`, `cpi_yoy`. | Cover these through data-quality and staleness checks and manual review; do not read their silence as stability. |
-| F-16 | Low | Price data come from an unofficial vendor with no redistribution rights. | Replace the Yahoo adapter with a licensed source before any public deployment. |
+| F-16 | Low | H1 holds on the holdout for random_forest only (development: logit_tuned, random_forest). | Claim H1 only for the models that hold in both periods. |
+| F-17 | Medium | H4 (ML beats GJR-GARCH (added after first results; own family)) was supported in development but is not supported on the untouched holdout. | Do not present H4 as a confirmed result; report it as development-only evidence. |
+| F-18 | High | On the holdout, Kupiec rejects at 99% VaR: `normal_ewma`. | Do not use the rejected methods for 99% limits without a multiplier or recalibration. |
+| F-19 | Low | On the holdout, `fhs_gjr_garch` (13 exceptions against 7.3 expected, Kupiec p = 0.055) at 99% is close to rejection. | Watch the exception count; the holdout is too short to separate a real shift from noise. |
+| F-20 | High | On the holdout, expected shortfall is understated by `normal_ewma` at 95% (Holm-adjusted bootstrap p < 0.05). | Do not use these methods' ES for capital or limits without a scaling factor. |
+| F-21 | Low | Price data come from an unofficial vendor with no redistribution rights. | Replace the Yahoo adapter with a licensed source before any public deployment. |
 ## 8. Limitations and ongoing monitoring
 
 **Limitations**
@@ -461,7 +468,7 @@ Hyperparameter configurations were tuned only inside training windows. Formal co
 - Independence is simulated: the developer wrote the models and this report. A production validation would use a separate team.
 - Results rest on one index and about eleven test years; wide confidence intervals are the honest uncertainty.
 - Several tests were run (see Section 6); borderline p-values should be read as suggestive.
-- The 2024+ holdout is short, with few elevated-volatility days and few VaR exceptions, so it can only reject gross failures.
+- The 2024+ holdout is short (about two years), so its intervals are wide and its tests have limited power; the per-fold counts of elevated days and the expected number of VaR exceptions are in Section 9.
 - Yahoo Finance is an unofficial source with no redistribution rights; the adapter interface exists so a licensed source can replace it.
 
 **Monitoring plan**
@@ -521,7 +528,15 @@ How often the monitor fires on development years (each test year against its own
 - alert_share, range_share and probe settings are policy choices set in config, not tuned on results. Only features are examined, never labels or outcomes, and nothing here changes any model.
 ## 9. Final holdout results
 
-## Final holdout results
+**Outcome (rule-generated from the tables below, which were recomputed from the saved holdout predictions and match the frozen record):**
+
+- **H1** (ML beats HAR-logit (fold-mean PR-AUC)): holdout Supported: random_forest; development Supported: logit_tuned, random_forest; same verdict.
+- **H2** (ML beats VIX-only (fold-mean PR-AUC)): holdout Not supported; development Not supported; same verdict.
+- **H4** (ML beats GJR-GARCH (added after first results; own family)): holdout Not supported; development Supported: logit_tuned; **different verdict.**
+- **H3** (model overlay beats EWMA overlay on net Sharpe): holdout Not supported (Sharpe diff +0.175, 95% CI -0.043 to +0.415, Holm p 0.450); development Not supported (Sharpe diff +0.089, 95% CI -0.063 to +0.249, Holm p 0.762); same verdict.
+- Log loss against the VIX-only model (Diebold-Mariano, Holm-adjusted): significantly better models on the holdout: `random_forest`; in development: `random_forest`.
+- Overlay on the holdout (net of costs): highest net Sharpe is `buy_hold` (0.743); `model_random_forest` 0.617, max drawdown -11.1% against -18.8% for buy-and-hold (net Sharpe 0.743).
+- VaR on the holdout (727 days; about 7.3 exceptions expected at 99%): methods rejected by Kupiec at 99%: `normal_ewma`. Close to rejection (p < 0.10): `fhs_gjr_garch` (13 exceptions, p = 0.055). Expected shortfall understated (Holm-adjusted bootstrap p < 0.05): `normal_ewma` at 95% (realized loss +30.4% above predicted on exception days, p = 0.042).
 
 *Run (UTC): 2026-12-02T22:21:11+00:00  |  freeze_id: `d420fbb170130e513dc6c55d97fc2ff1a882de6d6c3bbb2080e487c3f64d5faa`  |  freeze commit: `6c88fbe8e6599ed75befa3ea5e8180000a4e619a`*
 *Holdout: 2024-01-02 to 2026-11-23; evaluated exactly once.*

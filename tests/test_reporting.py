@@ -171,7 +171,8 @@ def test_findings_fire_only_when_the_data_say_so():
 def test_holdout_section_embeds_results_with_demoted_headings():
     rd = _rd(holdout="# Final holdout results\n\n## Pre-declared hypotheses\n\ntext\n")
     rep = validation_report.render(rd)
-    assert "## Final holdout results" in rep and "### Pre-declared hypotheses" in rep and "not yet evaluated" not in rep
+    assert "### Pre-declared hypotheses" in rep and "not yet evaluated" not in rep
+    assert "## 9. Final holdout results" in rep and "## Final holdout results" not in rep   # no duplicate heading
     assert "evaluated once" in "\n".join(validation_report.exec_summary(rd))
 
 
@@ -366,3 +367,86 @@ def test_static_report_text_matches_the_implemented_monitor_and_the_confirmed_re
     assert "population-stability" not in text and "Kolmogorov-Smirnov" in text and "riskplatform monitor" in text
     d08 = next(r for r in validation_report.ISSUES if r[0] == "D-08")
     assert "not confirmed" not in d08[2] and "riskplatform revisions" in d08[2] and "no reload is allowed between freeze and holdout" in d08[4]
+
+
+# ------------------------------------------------------------------ rule-generated holdout statements
+def _holdout_payload(h1=True, ll_win=True, kupiec_near=True, es_bad=False):
+    from riskplatform.reporting import holdout_view  # noqa: F401  (import check)
+    tests = pd.DataFrame([
+        _test_row("random_forest", "har_logit", 0.06, 0.02, 0.12, 0.006 if h1 else 0.4),
+        _test_row("logit_tuned", "har_logit", 0.01, -0.03, 0.05, 0.4),
+        _test_row("random_forest", "vix_logit", 0.01, -0.02, 0.04, 0.5, ll=-0.03, p_dm=0.004 if ll_win else 0.5),
+    ])
+    garch = pd.DataFrame([_test_row("random_forest", "garch_logit", 0.01, -0.02, 0.04, 0.5)])
+    perf = pd.DataFrame({"sharpe": [0.743, 0.52, 0.60], "max_drawdown": [-0.19, -0.10, -0.12]},
+                        index=["buy_hold", "ewma_vol_target", "model_random_forest"])
+    ov = pd.DataFrame([{"model_rule": "model_random_forest", "vs": "ewma_vol_target", "sharpe_diff": 0.08, "ci_low": -0.2,
+                        "ci_high": 0.3, "p_boot": 0.4, "p_holm": 0.6}])
+    risk = pd.DataFrame([
+        {"method": "normal_ewma", "conf": 0.99, "n": 500, "expected": 5.0, "exceptions": 14, "kupiec_p": 0.001, "es_mean_dev": 0.01,
+         "es_test_p_holm": 0.02 if es_bad else 0.5},
+        {"method": "fhs_gjr_garch", "conf": 0.99, "n": 500, "expected": 5.0, "exceptions": 11 if kupiec_near else 5,
+         "kupiec_p": 0.0546 if kupiec_near else 0.9, "es_mean_dev": 0.0, "es_test_p_holm": 0.9},
+    ])
+    return {"first": "2024-01-02", "last": "2026-10-09", "cls": {"tests": tests, "garch_tests": garch},
+            "overlay": {"performance": perf, "tests": ov}, "risk": risk}
+
+
+def test_holdout_statements_report_each_hypothesis_and_compare_with_development():
+    from riskplatform.reporting import holdout_view
+    rd = _rd(holdout="# x\n")
+    rd.holdout = _holdout_payload()
+    text = "\n".join(holdout_view.statements(rd))
+    for hid in ("H1", "H2", "H3", "H4"):
+        assert f"**{hid}**" in text
+    assert "Supported: random_forest" in text and "development" in text
+    assert "`normal_ewma`" in text and "`fhs_gjr_garch` (11 exceptions, p = 0.055)" in text
+    assert "buy_hold" in text and "0.743" in text
+
+
+def test_holdout_statement_flags_a_verdict_that_does_not_repeat():
+    from riskplatform.reporting import holdout_view
+    rd = _rd(holdout="# x\n")
+    rd.holdout = _holdout_payload(h1=False)               # development supports H1 (logit_tuned, RF); holdout does not
+    assert any("different verdict" in s for s in holdout_view.statements(rd))
+    sev = holdout_view.finding_rows(rd)
+    assert any("H1" in f and "development but is not supported" in f for _, f, _ in sev)
+
+
+def test_holdout_findings_cover_risk_outcomes_and_stay_quiet_without_holdout():
+    from riskplatform.reporting import holdout_view
+    rd = _rd(holdout="# x\n")
+    assert holdout_view.statements(rd) == [] and holdout_view.finding_rows(rd) == [] and holdout_view.exec_items(rd) == []
+    rd.holdout = _holdout_payload(es_bad=True)
+    rows = holdout_view.finding_rows(rd)
+    assert any(s == "High" and "Kupiec rejects" in f and "normal_ewma" in f for s, f, _ in rows)
+    assert any(s == "High" and "expected shortfall is understated" in f for s, f, _ in rows)
+    assert any("close to rejection" in f for _, f, _ in rows)
+
+
+def test_holdout_section_and_findings_appear_in_the_report_and_unverified_holdout_says_so():
+    rd = _rd(holdout="# Final holdout results\n\n## Power\n\ntext\n")
+    rd.holdout = _holdout_payload()
+    rep = validation_report.render(rd)
+    sec9 = rep.split("## 9. Final holdout results")[1].split("## 10.")[0]
+    assert "Outcome (rule-generated" in sec9 and "**H1**" in sec9
+    assert "Kupiec rejects" in rep.split("## 7.")[1].split("## 8.")[0]
+    assert any("Final holdout (2024-01-02 to 2026-10-09" in s for s in validation_report.exec_summary(rd))
+    rd2 = _rd(holdout="# Final holdout results\n\n## Power\n\ntext\n")
+    rd2.holdout_note = "Recomputed tables differ from the frozen holdout record (VaR/ES backtest), so no rule-based holdout statements were made."
+    assert "Recomputed tables differ" in validation_report.render(rd2)
+
+
+def test_recomputed_tables_are_checked_against_the_frozen_record():
+    from riskplatform.reporting import holdout_view
+    from riskplatform.validation.holdout import _md
+    p = _holdout_payload()
+    risk = p["risk"].assign(basel_green=0.0, basel_yellow=0.0, basel_red=0.0)
+    cls = {"fold_mean": pd.DataFrame({"pr_auc": [0.5]}, index=["m"]), "tests": p["cls"]["tests"], "garch_tests": p["cls"]["garch_tests"]}
+    ov = {"performance": p["overlay"]["performance"], "tests": p["overlay"]["tests"].assign(x=1)}
+    ov["tests"] = ov["tests"].drop(columns="x")
+    md = "\n".join([_md(cls["fold_mean"]), _md(cls["tests"], 4), _md(cls["garch_tests"], 4), _md(ov["performance"]),
+                    _md(ov["tests"].set_index(["model_rule", "vs"])), _md(risk.drop(columns=["basel_green", "basel_yellow", "basel_red"]))])
+    assert holdout_view.verify_against_record(md, cls, ov, risk) == []
+    assert holdout_view.verify_against_record(md.replace("0.5", "0.6", 1), cls, ov, risk)
+    assert holdout_view.holdout_dates("*Holdout: 2024-01-02 to 2026-10-09; evaluated exactly once.*") == ("2024-01-02", "2026-10-09")

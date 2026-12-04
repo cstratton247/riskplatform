@@ -141,6 +141,34 @@ def _analysis(engine) -> dict | None:
     return _stored(engine, "analysis_rq3")
 
 
+def _holdout(engine, cfg: dict, repo: Path, md: str | None) -> tuple[dict | None, str | None]:
+    """Recompute the holdout tables from the saved predictions and keep them only if they match the frozen record."""
+    from riskplatform.validation.holdout import classification_tables
+
+    from .holdout_view import holdout_dates, verify_against_record
+
+    if md is None:
+        return None, None
+    out = repo / "artifacts" / "holdout"
+    pred_path, risk_path = out / "predictions.csv", out / "var_backtest.csv"
+    dates = holdout_dates(md)
+    if dates is None or not pred_path.exists() or not risk_path.exists():
+        return None, "artifacts/holdout/ is incomplete, so no rule-based holdout statements were made."
+    preds = pd.read_csv(pred_path, parse_dates=["as_of_date"])
+    cls = classification_tables(preds, cfg)
+    risk = pd.read_csv(risk_path)
+    o = cfg["overlay"]
+    prices = load_prices(engine, [o["instrument"], "^VIX"])
+    spy = prices[o["instrument"]]["adj_close"]
+    cash = pit_daily(load_macro(engine, ["DFF"])["DFF"], spy.index).shift(1) / 100 / 252
+    tables = overlay_tables(spy.pct_change(), prices["^VIX"]["close"], cash, preds, cfg, pd.Timestamp(dates[0]), pd.Timestamp(dates[1]))
+    bad = verify_against_record(md, cls, tables, risk)
+    if bad:
+        return None, "Recomputed tables differ from the frozen holdout record (" + ", ".join(bad) + "), so no rule-based holdout statements were made."
+    return {"first": dates[0], "last": dates[1], "cls": cls, "overlay": {"performance": tables["performance"], "tests": tables["tests"]},
+            "risk": risk}, None
+
+
 def gather(engine, cfg: dict, repo: Path, skip_sensitivity: bool = False) -> ReportData:
     primary = float(cfg["target"]["threshold_quantile"])
     with engine.connect() as conn:
@@ -174,4 +202,5 @@ def gather(engine, cfg: dict, repo: Path, skip_sensitivity: bool = False) -> Rep
     rd.risk = _risk(engine, cfg)
     rd.analysis = _analysis(engine)
     rd.drift = _stored(engine, "drift_latest")
+    rd.holdout, rd.holdout_note = _holdout(engine, cfg, repo, rd.holdout_md)
     return rd

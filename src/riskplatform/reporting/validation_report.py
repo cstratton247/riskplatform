@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from . import holdout_view
 from .data import ReportData
 from .model_dev import dq_summary, header
 from .tables import (
@@ -76,7 +77,7 @@ LIMITS = [
     "Independence is simulated: the developer wrote the models and this report. A production validation would use a separate team.",
     "Results rest on one index and about eleven test years; wide confidence intervals are the honest uncertainty.",
     "Several tests were run (see Section 6); borderline p-values should be read as suggestive.",
-    "The 2024+ holdout is short, with few elevated-volatility days and few VaR exceptions, so it can only reject gross failures.",
+    "The 2024+ holdout is short (about two years), so its intervals are wide and its tests have limited power; the per-fold counts of elevated days and the expected number of VaR exceptions are in Section 9.",
     "Yahoo Finance is an unofficial source with no redistribution rights; the adapter interface exists so a licensed source can replace it.",
 ]
 
@@ -133,6 +134,7 @@ def exec_summary(rd: ReportData) -> list[str]:
                  and not ((~d["passed"]) & (d["severity"] == "error")).any() else
                  "Data quality: at least one blocking check failed in the latest load; see Section 4.")
     items.append("Final holdout: " + ("evaluated once; results in Section 9." if rd.holdout_md else "not yet evaluated."))
+    items += holdout_view.exec_items(rd)
     return items
 
 
@@ -247,6 +249,8 @@ def findings(rd: ReportData) -> pd.DataFrame:
         if rd.drift.get("data_stale"):
             add("Medium", f"The drift check ran on data that was {rd.drift['data_age_bdays']} business days old.",
                 "Refresh prices and macro data, rebuild features, and rerun `riskplatform monitor`.")
+    for sev, finding, rec in holdout_view.finding_rows(rd):
+        add(sev, finding, rec)
     add("Low", "Price data come from an unofficial vendor with no redistribution rights.", "Replace the Yahoo adapter with a licensed source before any public deployment.")
     return pd.DataFrame(rows)
 
@@ -280,7 +284,18 @@ def _analysis_section(a: dict) -> str:
 
 
 def _demote(md: str) -> str:
-    return "\n".join(("#" + ln if ln.startswith("#") else ln) for ln in md.splitlines())
+    """Push headings down one level; drop the document's own title, which Section 9's heading replaces."""
+    lines = md.splitlines()
+    if lines and lines[0].startswith("# "):
+        lines = lines[1:]
+    return "\n".join(("#" + ln if ln.startswith("#") else ln) for ln in lines).lstrip("\n")
+
+
+def _holdout_section(rd: ReportData) -> str:
+    st = holdout_view.statements(rd)
+    head = ("**Outcome (rule-generated from the tables below, which were recomputed from the saved holdout predictions and match the frozen record):**\n\n"
+            + bullets(st) + "\n") if st else (f"_{rd.holdout_note}_\n\n" if rd.holdout_note else "")
+    return head + _demote(rd.holdout_md)
 
 
 def render(rd: ReportData) -> str:
@@ -360,7 +375,7 @@ The validation followed an outcomes-first approach: (1) review conceptual soundn
     L.append("## 7. Findings and recommendations\n\n" + md_table(findings(rd), index=False))
     L.append("## 8. Limitations and ongoing monitoring\n\n**Limitations**\n\n" + bullets(LIMITS) + "\n**Monitoring plan**\n\n" + bullets(MONITORING)
              + (_drift_section(rd.drift) if rd.drift else "\n**Input-drift monitoring**\n\n_Not generated: run `riskplatform monitor`, then regenerate this report._\n"))
-    L.append("## 9. Final holdout results\n\n" + (_demote(rd.holdout_md) if rd.holdout_md else
+    L.append("## 9. Final holdout results\n\n" + (_holdout_section(rd) if rd.holdout_md else
              "_The holdout has not been evaluated. After `riskplatform holdout` runs once, regenerate this report to include its results._\n"))
     L.append("## 10. Conclusion\n\nThe process controls (point-in-time data, purged walk-forward validation, a frozen single-use holdout, "
              "and multiple-testing discipline) are sound for the stated research purpose. The substantive results above, including their "

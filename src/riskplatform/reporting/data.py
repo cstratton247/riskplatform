@@ -25,6 +25,8 @@ class ReportData:
     fixed: dict | None = None              # fixed-level label robustness: {'level': float, 'block': {...}} (like a q block)
     drift: dict | None = None              # payload from `riskplatform monitor` (serve.result['drift_latest'])
     analysis: dict | None = None           # RQ3 payload from `riskplatform analyze` (serve.result['analysis_rq3'])
+    holdout: dict | None = None            # recomputed, record-verified holdout tables: first, last, cls, overlay, risk
+    holdout_note: str | None = None        # why the rule-based holdout statements are absent, if they are
 
     @property
     def primary_q(self) -> float:
